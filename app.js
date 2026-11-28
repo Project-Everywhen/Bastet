@@ -10,6 +10,33 @@ import {
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p/";
 
+// TMDB artwork size presets. Backdrops render wider than TMDB's
+// largest fixed size (w1280) on most screens, so desktop uses the
+// stored original; phones get a ~1080p-class file instead. Logos do
+// the same at a smaller scale. Smaller artwork stays near 2-3x its
+// display size.
+const BACKDROP_SIZE = "original";
+const MOBILE_BACKDROP_SIZE = "w1280";
+const LOGO_SIZE = "original";
+const MOBILE_LOGO_SIZE = "w500";
+const CONTINUE_BANNER_SIZE = "w780";
+const CARD_POSTER_SIZE = "w342";
+const DISCOVER_POSTER_SIZE = "w500";
+
+// Mirrors the stylesheet's mobile breakpoint. Sizes are read through
+// backdropSize()/logoSize() at fetch time, so crossing the breakpoint
+// swaps classes without a reload; the listener at the bottom of the
+// file re-renders on-screen artwork to match.
+const mobileMedia = window.matchMedia("(max-width: 640px)");
+
+function backdropSize() {
+    return mobileMedia.matches ? MOBILE_BACKDROP_SIZE : BACKDROP_SIZE;
+}
+
+function logoSize() {
+    return mobileMedia.matches ? MOBILE_LOGO_SIZE : LOGO_SIZE;
+}
+
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
@@ -82,7 +109,7 @@ function featuredImageUrls(movie) {
     const urls = [];
 
     if (movie.backdrop_path) {
-        urls.push(imageUrl(movie.backdrop_path, "w1280"));
+        urls.push(imageUrl(movie.backdrop_path, backdropSize()));
     }
 
     const logos = movie.images?.logos || [];
@@ -92,7 +119,7 @@ function featuredImageUrls(movie) {
         logos[0];
 
     if (selectedLogo?.file_path) {
-        urls.push(imageUrl(selectedLogo.file_path, "w500"));
+        urls.push(imageUrl(selectedLogo.file_path, logoSize()));
     }
 
     return urls;
@@ -117,12 +144,14 @@ async function getFeaturedDetails(index) {
     return movie;
 }
 
-// Fetch neighbor details and images in the background so carousel
-// turns never wait on the network twice for the same movie.
+// Warm only the next slide's details and artwork in the background
+// so forward turns never wait on the network. The previous slide is
+// already in the browser cache from when it was active, and any
+// never-warmed slide fetches its original at render time (on swipe).
 function warmFeaturedNeighbors(activeIndex) {
     const total = FEATURED_MOVIES.length;
 
-    [activeIndex + 1, activeIndex - 1].forEach(offset => {
+    [activeIndex + 1].forEach(offset => {
         const index = (offset + total) % total;
 
         if (featuredCache.has(index)) {
@@ -162,23 +191,39 @@ function imageUrl(path, size) {
         : "";
 }
 
+// Filled rating star with standard grade, weight and optical size.
+function createStarIcon(extraClass = "") {
+    const icon = document.createElement("span");
+    icon.className = `material-symbols-rounded rating-star${extraClass ? ` ${extraClass}` : ""}`;
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "star";
+    return icon;
+}
+
 function createMediaCard(media, options = {}) {
-    const { progress } = options;
+    const {
+        progress,
+        bannerPath,
+        upcoming = false,
+        episode = null,
+        airLabel = ""
+    } = options;
     const isContinue = Number.isFinite(progress);
+    const isUpcoming = Boolean(upcoming);
 
     const title = media.title || media.name || "Untitled";
     const releaseDate = media.release_date || media.first_air_date || "";
 
     const card = document.createElement("article");
     card.className = `media-card ${
-        isContinue ? "media-card--continue" : "media-card--poster"
-    }`;
+        isContinue || isUpcoming ? "media-card--continue" : "media-card--poster"
+    }${isUpcoming ? " media-card--upcoming" : ""}`;
 
     const artwork = document.createElement("div");
     artwork.className = "media-art";
 
-    const posterPath = isContinue
-        ? media.backdrop_path || media.poster_path
+    const posterPath = isContinue || isUpcoming
+        ? bannerPath || media.backdrop_path || media.poster_path
         : media.poster_path || media.backdrop_path;
 
     if (posterPath) {
@@ -187,9 +232,9 @@ function createMediaCard(media, options = {}) {
         image.className = "media-image";
         image.src = imageUrl(
             posterPath,
-            isContinue ? "w780" : "w342"
+            isContinue || isUpcoming ? CONTINUE_BANNER_SIZE : CARD_POSTER_SIZE
         );
-        image.alt = `${title} ${isContinue ? "backdrop" : "poster"}`;
+        image.alt = `${title} ${isContinue || isUpcoming ? "backdrop" : "poster"}`;
         image.loading = "lazy";
         image.decoding = "async";
 
@@ -200,12 +245,22 @@ function createMediaCard(media, options = {}) {
 
     const year = releaseDate.slice(0, 4) || "—";
 
-    if (isContinue) {
-        // Title lives on the artwork, above the progress bar. The
-        // overlay goes in first so its dark gradient never dims the
-        // white progress fill painted after it.
+    if (isUpcoming) {
+        // Upcoming episode: same overlay copy as a Continue Watching
+        // card, plus an air-date badge instead of playback progress.
         const overlay = document.createElement("div");
         overlay.className = "media-overlay";
+
+        if (
+            Number.isFinite(episode?.season_number) &&
+            Number.isFinite(episode?.episode_number)
+        ) {
+            const episodeTag = document.createElement("p");
+            episodeTag.className = "media-overlay-episode";
+            episodeTag.textContent =
+                `S${episode.season_number} E${episode.episode_number}`;
+            overlay.append(episodeTag);
+        }
 
         const heading = document.createElement("h3");
         heading.className = "media-overlay-title";
@@ -214,18 +269,96 @@ function createMediaCard(media, options = {}) {
         label.textContent = title;
         heading.append(label);
 
-        const metadata = document.createElement("p");
-        metadata.textContent = `${year} · ${progress}% watched`;
+        overlay.append(heading);
 
-        overlay.append(heading, metadata);
+        if (episode?.name) {
+            const subtitle = document.createElement("p");
+            subtitle.className = "media-overlay-sub";
+            subtitle.textContent = episode.name;
+            overlay.append(subtitle);
+        }
+
         artwork.append(overlay);
+
+        if (airLabel) {
+            const badge = document.createElement("div");
+            badge.className = "media-time-left";
+            badge.textContent = airLabel;
+            artwork.append(badge);
+        }
+
+        card.append(artwork);
+
+        return card;
+    }
+
+    if (isContinue) {
+        // Text stack lives on the artwork, above the progress bar. The
+        // overlay goes in first so its dark gradient never dims the
+        // white progress fill painted after it.
+        const overlay = document.createElement("div");
+        overlay.className = "media-overlay";
+
+        // TV shows expose the latest episode; movies show just the
+        // title, so no extra lines are added for them.
+        const episode = currentEpisodeOf(media);
+
+        if (
+            Number.isFinite(episode?.season_number) &&
+            Number.isFinite(episode?.episode_number)
+        ) {
+            const episodeTag = document.createElement("p");
+            episodeTag.className = "media-overlay-episode";
+            episodeTag.textContent =
+                `S${episode.season_number} E${episode.episode_number}`;
+            overlay.append(episodeTag);
+        }
+
+        const heading = document.createElement("h3");
+        heading.className = "media-overlay-title";
+
+        const label = document.createElement("span");
+        label.textContent = title;
+        heading.append(label);
+
+        overlay.append(heading);
+
+        const subtitleText = episode?.name;
+
+        if (subtitleText) {
+            const subtitle = document.createElement("p");
+            subtitle.className = "media-overlay-sub";
+            subtitle.textContent = subtitleText;
+            overlay.append(subtitle);
+        }
+
+        artwork.append(overlay);
+
+        // Movies expose `runtime`; TV exposes the runtime of the
+        // episode being continued, falling back to the average
+        // episode length.
+        const runtimeMinutes = Number.isFinite(media.runtime)
+            ? media.runtime
+            : episode?.runtime || media.episode_run_time?.[0];
+        const timeLeft = formatTimeLeft(runtimeMinutes, progress);
+
+        if (timeLeft) {
+            const badge = document.createElement("div");
+            badge.className = "media-time-left";
+            badge.textContent = timeLeft;
+            artwork.append(badge);
+        }
 
         const track = document.createElement("div");
         track.className = "media-progress";
 
         const fill = document.createElement("div");
         fill.className = "media-progress-fill";
-        fill.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+
+        // Start empty; loadContinueWatching draws it to the stored
+        // target once the card is in the document (M3 fill motion).
+        fill.dataset.targetWidth = `${Math.min(100, Math.max(0, progress))}%`;
+        fill.style.width = "0%";
 
         track.append(fill);
         artwork.append(track);
@@ -244,8 +377,11 @@ function createMediaCard(media, options = {}) {
     heading.append(label);
 
     const metadata = document.createElement("p");
-    metadata.textContent =
-        `${year} · ★ ${Number(media.vote_average || 0).toFixed(1)}`;
+    metadata.append(
+        `${year} · `,
+        createStarIcon(),
+        ` ${Number(media.vote_average || 0).toFixed(1)}`
+    );
 
     details.append(heading, metadata);
     card.append(artwork, details);
@@ -324,6 +460,120 @@ function formatRuntime(minutes) {
     return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
+// Remaining watch time for a partially watched title (progress is a
+// percentage: 0-100) as "12m left" or "1h 12m left".
+function formatTimeLeft(runtimeMinutes, progressPercent) {
+    if (
+        !Number.isFinite(runtimeMinutes) ||
+        runtimeMinutes <= 0 ||
+        !Number.isFinite(progressPercent)
+    ) {
+        return "";
+    }
+
+    const watched = Math.min(100, Math.max(0, progressPercent));
+    const remaining = Math.round(runtimeMinutes * (1 - watched / 100));
+    const formatted = formatRuntime(remaining);
+
+    return formatted ? `${formatted} left` : "";
+}
+
+// Air-date countdown for upcoming episode cards: "Airs today",
+// "Airs tomorrow", or "Airs in N Days".
+function formatAirLabel(airDate) {
+    if (!airDate) {
+        return "";
+    }
+
+    const [year, month, day] = airDate.split("-").map(Number);
+
+    if (!year || !month || !day) {
+        return "";
+    }
+
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const airUtc = Date.UTC(year, month - 1, day);
+    const days = Math.round((airUtc - todayUtc) / 86400000);
+
+    if (days <= 0) {
+        return "Airs today";
+    }
+
+    if (days === 1) {
+        return "Airs tomorrow";
+    }
+
+    return `Airs in ${days} Days`;
+}
+
+// ── Episode banners ──────────────────────────────────────────────
+// The episode a TV title is currently on: the latest aired episode,
+// or the next one when nothing has aired yet. Shared by Continue
+// Watching cards and (future) detail pages.
+function currentEpisodeOf(media) {
+    return media?.last_episode_to_air || media?.next_episode_to_air || null;
+}
+
+// Fetch the 16:9 banner (`still_path`) for a single episode. TV
+// detail responses usually embed the still already; pass it as
+// `knownStill` to skip the extra request. Returns "" when TMDB has
+// no artwork for the episode.
+async function fetchEpisodeBanner(
+    tvId,
+    seasonNumber,
+    episodeNumber,
+    knownStill = ""
+) {
+    if (knownStill) {
+        return knownStill;
+    }
+
+    if (
+        !Number.isFinite(tvId) ||
+        !Number.isFinite(seasonNumber) ||
+        !Number.isFinite(episodeNumber)
+    ) {
+        return "";
+    }
+
+    try {
+        const episode = await tmdb(
+            `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`,
+            { language: TMDB_LANGUAGE }
+        );
+
+        return episode.still_path || "";
+    } catch (error) {
+        console.warn(
+            `Could not fetch banner for TV ${tvId} ` +
+                `S${seasonNumber}E${episodeNumber}:`,
+            error
+        );
+
+        return "";
+    }
+}
+
+// Banner path for a TV title's current episode, falling back to the
+// show backdrop so a card always has artwork.
+async function resolveEpisodeBanner(media) {
+    const episode = currentEpisodeOf(media);
+
+    if (!episode) {
+        return "";
+    }
+
+    const still = await fetchEpisodeBanner(
+        media.id,
+        episode.season_number,
+        episode.episode_number,
+        episode.still_path
+    );
+
+    return still || media.backdrop_path || "";
+}
+
 // Populate the hero section with the movie's title, artwork, and metadata.
 function renderFeaturedMovie(movie, featuredConfig) {
     const hero = document.querySelector("#featured-hero");
@@ -351,7 +601,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
     if (backdrop) {
         hero.style.setProperty(
             "--hero-backdrop",
-            `url("${imageUrl(backdrop, "w1280")}")`
+            `url("${imageUrl(backdrop, backdropSize())}")`
         );
     } else {
         hero.style.removeProperty("--hero-backdrop");
@@ -366,7 +616,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
         logos[0];
 
     if (selectedLogo?.file_path) {
-        logo.src = imageUrl(selectedLogo.file_path, "w500");
+        logo.src = imageUrl(selectedLogo.file_path, logoSize());
         logo.alt = `${displayTitle} logo`;
         logo.hidden = false;
         title.hidden = true;
@@ -377,18 +627,48 @@ function renderFeaturedMovie(movie, featuredConfig) {
         };
     }
 
-    // Update the movie metadata, using friendly fallbacks for missing fields.
-    document.querySelector("#featured-year").textContent =
-        (movie.release_date || movie.first_air_date || "").slice(0, 4) || "—";
+    // Movies show release year; TV shows show a release period range.
+    const mediaType = featuredConfig?.mediaType || "movie";
+    const yearElement = document.querySelector("#featured-year");
+
+    if (mediaType === "tv") {
+        const startYear = (movie.first_air_date || "").slice(0, 4);
+        const isOngoing = movie.in_production ||
+            movie.status === "Returning Series";
+        const endYear = (movie.last_air_date || "").slice(0, 4);
+
+        if (startYear) {
+            yearElement.textContent = isOngoing
+                ? `${startYear}–Present`
+                : endYear && endYear !== startYear
+                    ? `${startYear}–${endYear}`
+                    : startYear;
+        } else {
+            yearElement.textContent = "—";
+        }
+    } else {
+        yearElement.textContent =
+            (movie.release_date || "").slice(0, 4) || "—";
+    }
 
     document.querySelector("#featured-rating").textContent =
         Number(movie.vote_average || 0).toFixed(1);
 
-    document.querySelector("#featured-genres").textContent =
-        (movie.genres || [])
-            .slice(0, 3)
-            .map(genre => genre.name)
-            .join(", ") || "Movie";
+    const genresElement = document.querySelector("#featured-genres");
+    const genreNames = (movie.genres || []).slice(0, 2).map(g => g.name);
+
+    genresElement.textContent = "";
+
+    const displayGenres = genreNames.length > 0
+        ? genreNames
+        : [mediaType === "tv" ? "TV Show" : "Movie"];
+
+    displayGenres.forEach(name => {
+        const tag = document.createElement("span");
+        tag.className = "genre-tag";
+        tag.textContent = name;
+        genresElement.append(tag);
+    });
 
     // Movies expose `runtime`; TV exposes `episode_run_time[]`.
     const runtimeMinutes = Number.isFinite(movie.runtime)
@@ -658,15 +938,26 @@ const HERO_SWIPE_COMMIT = 60;
 const HERO_SWIPE_FLICK = 0.45; // px per ms
 const HERO_SWIPE_RESISTANCE = 0.35;
 
+// Hero info elements: everything in .hero-copy except the action buttons,
+// so buttons stay fixed during swipe drag and fly-out animations.
+function heroInfoElements() {
+    if (!heroCopy) return [];
+    return Array.from(heroCopy.children).filter(
+        el => !el.classList.contains('hero-actions')
+    );
+}
+
 function resetHeroDragVisual() {
     if (!heroCopy) {
         return;
     }
 
-    heroCopy.style.transition = "";
-    heroCopy.style.transform = "";
-    heroCopy.style.opacity = "";
-    heroCopy.style.willChange = "";
+    heroInfoElements().forEach(el => {
+        el.style.transition = "";
+        el.style.transform = "";
+        el.style.opacity = "";
+        el.style.willChange = "";
+    });
 }
 
 function paintHeroDrag(dx) {
@@ -676,12 +967,16 @@ function paintHeroDrag(dx) {
 
     // The entrance animation would override the drag transform.
     heroCopy.classList.remove("hero-content-enter");
-    heroCopy.style.transition = "none";
-    heroCopy.style.willChange = "transform, opacity";
-    heroCopy.style.transform =
-        `translate3d(${(dx * HERO_SWIPE_RESISTANCE).toFixed(1)}px, 0, 0)`;
-    heroCopy.style.opacity =
-        `${Math.max(0.45, 1 - Math.abs(dx) / 700)}`;
+
+    const translatedX = (dx * HERO_SWIPE_RESISTANCE).toFixed(1);
+    const fadeOpacity = `${Math.max(0.45, 1 - Math.abs(dx) / 700)}`;
+
+    heroInfoElements().forEach(el => {
+        el.style.transition = "none";
+        el.style.willChange = "transform, opacity";
+        el.style.transform = `translate3d(${translatedX}px, 0, 0)`;
+        el.style.opacity = fadeOpacity;
+    });
 }
 
 hero.addEventListener("pointerdown", event => {
@@ -775,12 +1070,14 @@ function endHeroSwipe(event) {
         const direction = dx < 0 ? 1 : -1;
 
         if (heroCopy && !reduceMotion) {
-            // Fly the old copy out; the fresh render flies in.
-            heroCopy.style.transition =
-                "transform 200ms ease-out, opacity 200ms ease-out";
-            heroCopy.style.transform =
-                `translate3d(${direction * 110}px, 0, 0)`;
-            heroCopy.style.opacity = "0";
+            // Fly the old info out; the action buttons stay in place.
+            heroInfoElements().forEach(el => {
+                el.style.transition =
+                    "transform 200ms cubic-bezier(0.3, 0, 1, 1), opacity 200ms cubic-bezier(0.3, 0, 1, 1)";
+                el.style.transform =
+                    `translate3d(${direction * 110}px, 0, 0)`;
+                el.style.opacity = "0";
+            });
         } else {
             resetHeroDragVisual();
         }
@@ -789,17 +1086,21 @@ function endHeroSwipe(event) {
             .finally(resetHeroDragVisual);
     } else if (heroCopy && !reduceMotion) {
         // Spring back to rest.
-        heroCopy.style.transition =
-            "transform 240ms ease-out, opacity 240ms ease-out";
-        heroCopy.style.transform = "";
-        heroCopy.style.opacity = "";
+        heroInfoElements().forEach(el => {
+            el.style.transition =
+                "transform 250ms cubic-bezier(0.2, 0, 0, 1), opacity 250ms cubic-bezier(0.2, 0, 0, 1)";
+            el.style.transform = "";
+            el.style.opacity = "";
+        });
 
         heroSnapTimer = setTimeout(() => {
             if (heroCopy && !heroSwiping) {
-                heroCopy.style.transition = "";
-                heroCopy.style.willChange = "";
+                heroInfoElements().forEach(el => {
+                    el.style.transition = "";
+                    el.style.willChange = "";
+                });
             }
-        }, 260);
+        }, 280);
     } else {
         resetHeroDragVisual();
     }
@@ -843,9 +1144,42 @@ async function loadContinueWatching() {
                         language: TMDB_LANGUAGE
                     });
 
+                    const withType = { ...media, media_type: type };
+
+                    if (entry.upcoming) {
+                        // Scheduled next episode drives the card:
+                        // S/E, episode name, still, and the air badge.
+                        const episode = withType.next_episode_to_air;
+
+                        if (!episode?.air_date) {
+                            return null;
+                        }
+
+                        const still = await fetchEpisodeBanner(
+                            withType.id,
+                            episode.season_number,
+                            episode.episode_number,
+                            episode.still_path
+                        );
+
+                        return {
+                            media: withType,
+                            upcoming: true,
+                            episode,
+                            airLabel: formatAirLabel(episode.air_date),
+                            bannerPath: still || withType.backdrop_path || ""
+                        };
+                    }
+
+                    // TV cards prefer the current episode's own banner.
+                    const bannerPath = type === "tv"
+                        ? await resolveEpisodeBanner(withType)
+                        : "";
+
                     return {
-                        media: { ...media, media_type: type },
-                        progress: entry.progress
+                        media: withType,
+                        progress: entry.progress,
+                        bannerPath
                     };
                 } catch (error) {
                     console.warn(
@@ -865,12 +1199,30 @@ async function loadContinueWatching() {
             return;
         }
 
-        validItems.forEach(({ media, progress }, index) => {
-            const card = createMediaCard(media, { progress });
+        validItems.forEach(({ media, progress, bannerPath, upcoming, episode, airLabel }, index) => {
+            const card = createMediaCard(media, {
+                progress,
+                bannerPath,
+                upcoming,
+                episode,
+                airLabel
+            });
 
             card.style.animationDelay = `${index * 35}ms`;
             container.append(card);
             fitCardTitle(card);
+
+            const fill = card.querySelector(".media-progress-fill");
+
+            if (fill?.dataset.targetWidth) {
+                // Two frames: paint the 0% state, then draw to target
+                // so the width transition always runs.
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        fill.style.width = fill.dataset.targetWidth;
+                    });
+                });
+            }
         });
     } catch (error) {
         console.error("Could not load Continue Watching titles:", error);
@@ -1246,6 +1598,10 @@ if (document.fonts?.ready) {
 
 fitNavLabels();
 
+// M3 fade-through bookkeeping for page-view switches.
+const VIEW_FADE_OUT_MS = 100;
+let viewSwitchTimer = 0;
+
 function navigateToCurrentView() {
     const requestedRoute = window.location.hash.slice(1) || "home";
 
@@ -1257,14 +1613,51 @@ function navigateToCurrentView() {
 
     const activeRoute = matchingView ? requestedRoute : "home";
 
-    // Display the selected page and hide the rest.
-    views.forEach(view => {
-        view.hidden = view.id !== activeRoute;
-    });
+    const currentView =
+        [...views].find(view => !view.hidden && !view.classList.contains("view-leaving")) ||
+        [...views].find(view => !view.hidden);
+    const activeView = [...views].find(view => view.id === activeRoute);
+    const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    window.clearTimeout(viewSwitchTimer);
+
+    if (currentView && activeView && currentView !== activeView && !reduceMotion) {
+        // M3 fade-through: the outgoing page leaves first, the
+        // incoming page follows after it. Views left over from an
+        // interrupted switch are settled immediately.
+        views.forEach(view => {
+            if (view !== currentView && view !== activeView) {
+                view.hidden = true;
+                view.classList.remove("view-leaving", "view-entering");
+            }
+        });
+
+        currentView.classList.remove("view-entering");
+        currentView.classList.add("view-leaving");
+
+        activeView.hidden = false;
+        activeView.classList.remove("view-leaving");
+        activeView.classList.add("view-entering");
+
+        viewSwitchTimer = window.setTimeout(() => {
+            currentView.hidden = true;
+            currentView.classList.remove("view-leaving");
+        }, VIEW_FADE_OUT_MS);
+    } else {
+        // Display the selected page and hide the rest.
+        views.forEach(view => {
+            view.hidden = view.id !== activeRoute;
+            view.classList.remove("view-leaving", "view-entering");
+        });
+    }
 
     // Fresh menu, full pill.
     document.querySelector(".sidebar")?.classList.remove("is-compact");
     lastScrollY = window.scrollY;
+    navTravel = 0;
+    navLastDir = 0;
 
     if (activeRoute === "search") {
         document.querySelector("#search-input")?.focus({ preventScroll: true });
@@ -1293,10 +1686,14 @@ function navigateToCurrentView() {
     }
 }
 
-// Dynamic pill: minimize the mobile nav shortly after scrolling down,
-// restore it on any scroll up. CSS scopes the effect to the ≤768px bar.
+// Dynamic pill: minimize the mobile nav after sustained scrolling down,
+// restore it on sustained scroll up. Thresholds accumulate travel in one
+// direction (resetting on reversal) so scroll jitter never restarts the
+// 220ms transitions mid-flight. CSS scopes the effect to the ≤768px bar.
 let lastScrollY = window.scrollY;
 let navCompactRaf = 0;
+let navTravel = 0;
+let navLastDir = 0;
 
 function updateNavCompact() {
     navCompactRaf = 0;
@@ -1308,16 +1705,26 @@ function updateNavCompact() {
     }
 
     const y = window.scrollY;
-    const goingDown = y > lastScrollY + 2;
-    const goingUp = y < lastScrollY - 2;
+    const delta = y - lastScrollY;
+    lastScrollY = y;
 
-    if (goingDown && y > 24) {
-        sidebar.classList.add("is-compact");
-    } else if (goingUp || y <= 24) {
-        sidebar.classList.remove("is-compact");
+    if (Math.abs(delta) < 1) {
+        return;
     }
 
-    lastScrollY = y;
+    const dir = delta > 0 ? 1 : -1;
+    navTravel = dir === navLastDir ? navTravel + Math.abs(delta) : Math.abs(delta);
+    navLastDir = dir;
+
+    const compact = sidebar.classList.contains("is-compact");
+
+    if (!compact && dir > 0 && y > 24 && navTravel >= 24) {
+        sidebar.classList.add("is-compact");
+        navTravel = 0;
+    } else if (compact && ((dir < 0 && navTravel >= 8) || y <= 24)) {
+        sidebar.classList.remove("is-compact");
+        navTravel = 0;
+    }
 }
 
 window.addEventListener("scroll", () => {
@@ -1537,7 +1944,7 @@ function createDiscoverCard(media) {
 
     if (media.poster_path) {
         const image = document.createElement("img");
-        image.src = imageUrl(media.poster_path, "w500");
+        image.src = imageUrl(media.poster_path, DISCOVER_POSTER_SIZE);
         image.alt = `${title} poster`;
         image.loading = "lazy";
         image.decoding = "async";
@@ -1555,7 +1962,7 @@ function createDiscoverCard(media) {
 
     const ratingBadge = document.createElement("span");
     ratingBadge.className = "rating";
-    ratingBadge.textContent = `★ ${rating}`;
+    ratingBadge.append(createStarIcon(), ` ${rating}`);
 
     const metadata = document.createElement("p");
     metadata.textContent = `${year} • ${typeLabel} `;
@@ -1649,9 +2056,28 @@ async function loadDiscoverCatalog() {
     }
 }
 
+// Remembered so a viewport-class change can swap the spotlight
+// artwork without another TMDB request.
+let spotlightBackdropPath = "";
+let spotlightLogoPath = "";
+
+function updateSpotlightArtwork() {
+    const image = discoverRoot?.querySelector("#spotlight-image");
+    const logo = discoverRoot?.querySelector("#spotlight-logo");
+
+    if (image && spotlightBackdropPath) {
+        image.src = imageUrl(spotlightBackdropPath, backdropSize());
+    }
+
+    if (logo && spotlightLogoPath) {
+        logo.src = imageUrl(spotlightLogoPath, logoSize());
+    }
+}
+
 async function loadDiscoverSpotlight() {
     const image = discoverRoot.querySelector("#spotlight-image");
     const meta = discoverRoot.querySelector("#spotlight-meta");
+    const logo = discoverRoot.querySelector("#spotlight-logo");
     const title = discoverRoot.querySelector("#spotlight-title");
     const description = discoverRoot.querySelector("#spotlight-description");
     const rating = discoverRoot.querySelector("#spotlight-rating");
@@ -1679,10 +2105,51 @@ async function loadDiscoverSpotlight() {
         const kind = pick.media_type === "tv" ? "TV" : "MOVIE";
         const mood = (discoverGenreName(pick.genre_ids?.[0]) || kind).toUpperCase();
 
-        image.src = imageUrl(pick.backdrop_path, "w1280");
+        spotlightBackdropPath = pick.backdrop_path;
+        image.src = imageUrl(spotlightBackdropPath, backdropSize());
         image.alt = "";
         meta.textContent = `FEATURED PICK • ${year} • ${mood}`;
+
+        // Text title first so there is always a fallback, then swap in
+        // the TMDB-served logo when one is available.
         title.textContent = pickTitle;
+        title.hidden = false;
+
+        if (logo) {
+            logo.hidden = true;
+            logo.removeAttribute("src");
+            logo.alt = "";
+            logo.onerror = null;
+        }
+
+        const mediaType = pick.media_type === "tv" ? "tv" : "movie";
+
+        tmdb(`/${mediaType}/${pick.id}`, {
+            language: TMDB_LANGUAGE,
+            append_to_response: "images",
+            include_image_language: "en,null"
+        }).then(details => {
+            const logos = details?.images?.logos || [];
+            const selectedLogo =
+                logos.find(item => item.iso_639_1 === "en") ||
+                logos.find(item => item.iso_639_1 === null) ||
+                logos[0];
+
+            if (selectedLogo?.file_path && logo) {
+                spotlightLogoPath = selectedLogo.file_path;
+                logo.src = imageUrl(spotlightLogoPath, logoSize());
+                logo.alt = `${pickTitle} logo`;
+                logo.hidden = false;
+                title.hidden = true;
+
+                logo.onerror = () => {
+                    logo.hidden = true;
+                    title.hidden = false;
+                };
+            }
+        }).catch(() => {
+            // Logo is progressive enhancement; the text title stays.
+        });
 
         const overview = (pick.overview || "").trim();
         description.textContent = overview.length > 160
@@ -1691,7 +2158,7 @@ async function loadDiscoverSpotlight() {
 
         const score = Number(pick.vote_average || 0).toFixed(1);
         rating.textContent = "";
-        rating.append("★ ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
+        rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
     } catch (error) {
         console.error("Could not load the discover spotlight:", error);
         title.textContent = "Spotlight unavailable";
@@ -1760,15 +2227,42 @@ function initDiscoverView() {
     const genreDropdown = discoverRoot.querySelector("[data-genre-dropdown]");
     const genreButton = discoverRoot.querySelector("#genre-dropdown-button");
     const genreList = discoverRoot.querySelector("#genre-dropdown-list");
+    let genreCloseTimer = 0;
 
     const setGenreDropdownOpen = open => {
         if (!genreButton || !genreList) {
             return;
         }
 
-        genreButton.setAttribute("aria-expanded", String(open));
-        genreList.hidden = !open;
-        genreDropdown?.classList.toggle("open", open);
+        window.clearTimeout(genreCloseTimer);
+
+        if (open) {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = false;
+            genreButton.setAttribute("aria-expanded", "true");
+            genreDropdown?.classList.add("open");
+            return;
+        }
+
+        genreButton.setAttribute("aria-expanded", "false");
+        genreDropdown?.classList.remove("open");
+
+        if (genreList.hidden) {
+            return;
+        }
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = true;
+            return;
+        }
+
+        // Let the M3 exit curve finish before display:none.
+        genreDropdown?.classList.add("is-closing");
+        genreCloseTimer = window.setTimeout(() => {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = true;
+        }, 170);
     };
 
     genreButton?.addEventListener("click", () => {
@@ -1857,3 +2351,17 @@ if (spSettingsForm) {
         }, 0);
     });
 }
+
+// Keep artwork in step with the viewport class: crossing the mobile
+// breakpoint in either direction re-renders the active hero and swaps
+// the spotlight artwork so both re-fetch at the right size. Other
+// artwork picks up its size lazily on the next render.
+mobileMedia.addEventListener("change", () => {
+    const movie = featuredCache.get(currentFeaturedIndex);
+
+    if (movie) {
+        renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
+    }
+
+    updateSpotlightArtwork();
+});

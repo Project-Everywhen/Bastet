@@ -1,19 +1,5 @@
-/* Self-hosted Google Sans variable fonts (OFL licensed, see zip). */
-@font-face {
-    font-family: "Google Sans";
-    src: url("assets/fonts/GoogleSans-Variable.ttf") format("truetype-variations");
-    font-weight: 100 900;
-    font-style: normal;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Google Sans";
-    src: url("assets/fonts/GoogleSans-Italic-Variable.ttf") format("truetype-variations");
-    font-weight: 100 900;
-    font-style: italic;
-    font-display: swap;
-}
+/* Google Sans Flex loads from Google Fonts (see index.html).
+   Variable axes available: wght 1-1000, wdth 25-151. */
 
 /* ————————————————————————————————————————————————————————————————
    Color system. Every colored surface and text in the app reads from
@@ -24,7 +10,7 @@
    ———————————————————————————————————————————————————————————————— */
 :root {
     color-scheme: dark;
-    font-family: "Google Sans", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
     /* Brand accent (default: monochrome white). */
     --accent: #ffffff;
@@ -80,6 +66,34 @@
     /* Shadows. */
     --shadow-text: rgba(var(--shadow-rgb), 0.55);
     --shadow-logo: rgba(var(--shadow-rgb), 0.45);
+
+    /* M3 motion tokens (m3.material.io/styles/motion). Curves and
+       durations mirror the Material 3 system tokens. Pair them per
+       the spec: enter → decelerate, exit → accelerate, in-place
+       state changes → standard. */
+    --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --motion-ease-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+    --motion-ease-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+    --motion-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --motion-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --motion-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    --motion-ease-linear: cubic-bezier(0, 0, 1, 1);
+    --motion-duration-short1: 50ms;
+    --motion-duration-short2: 100ms;
+    --motion-duration-short3: 150ms;
+    --motion-duration-short4: 200ms;
+    --motion-duration-medium1: 250ms;
+    --motion-duration-medium2: 300ms;
+    --motion-duration-medium3: 350ms;
+    --motion-duration-medium4: 400ms;
+    --motion-duration-long1: 450ms;
+    --motion-duration-long2: 500ms;
+    --motion-duration-long3: 550ms;
+    --motion-duration-long4: 600ms;
+    --motion-duration-extra-long1: 700ms;
+    --motion-duration-extra-long2: 800ms;
+    --motion-duration-extra-long3: 900ms;
+    --motion-duration-extra-long4: 1000ms;
 
     /* State semantics (danger, status, switches). */
     --danger-text: #ffaaaa;
@@ -255,7 +269,7 @@ button {
        instead of picking up a warm/golden cast. */
     color: var(--text-nav);
 
-    transition: color 180ms ease;
+    transition: color 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Icon labels: mobile pill bar only. */
@@ -282,8 +296,8 @@ button {
 /* Smooth icon scaling */
 .material-symbols-rounded {
     transition: 
-        color 180ms ease,    
-        transform 180ms ease;
+        color 200ms cubic-bezier(0.2, 0, 0, 1),    
+        transform 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .nav-icons a:hover .material-symbols-rounded,
@@ -302,32 +316,38 @@ button {
     display: none !important;
 }
 
-.page-header {
-    padding: 48px 24px 24px;
+/* M3 fade-through for view switches: the outgoing page leaves fast,
+   the incoming page follows after it. Classes are driven by app.js. */
+.page-view.view-leaving {
+    opacity: 0;
+    transition: opacity var(--motion-duration-short2) var(--motion-ease-standard-accelerate);
 }
 
-/* Tighter headers where transplanted settings content follows. */
-#settings .page-header,
-#profile .page-header {
-    padding: 28px 24px 16px;
+.page-view.view-entering {
+    animation: view-fade-in var(--motion-duration-short4) var(--motion-ease-standard-decelerate) var(--motion-duration-short2) both;
+}
+
+.page-header {
+    padding: 24px 24px 16px;
 }
 
 .page-eyebrow {
-    margin: 0 0 10px;
+    margin: 0 0 6px;
     color: var(--text-faint);
     font-size: 12px;
     letter-spacing: 0.14em;
 }
 
 .page-header h2 {
-    margin: 0 0 12px;
+    margin: 0 0 6px;
     font-size: clamp(28px, 3vw, 40px);
-    font-weight: 650;
+    font-weight: 700;
 }
 
 .page-header > p:last-child {
+    margin: 0;
     color: var(--text-soft);
-    line-height: 1.6;
+    line-height: 1.5;
 }
 
 /* Search view */
@@ -415,6 +435,10 @@ button {
     padding: 0 24px 40px;
 }
 
+.search-grid:empty {
+    display: none;
+}
+
 .search-grid .media-card {
     flex: none;
     width: 100%;
@@ -497,12 +521,35 @@ h1 {
     color: var(--text-separator);
 }
 
+#featured-genres {
+    display: inline-flex;
+    align-items: center;
+}
+
+.genre-tag:not(:last-child)::after {
+    content: ",";
+    margin-right: 6px;
+}
+
 .rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     white-space: nowrap;
 }
 
 .rating > span {
     color: inherit;
+}
+
+.rating-star,
+.rating .material-symbols-rounded {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15em;
+    line-height: 1;
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
 }
 
 .synopsis {
@@ -580,14 +627,14 @@ h1 {
 
 .hero-logo {
     display: block;
-    width: clamp(200px, 42vw, 460px);
+    width: clamp(160px, 32vw, 340px);
     max-width: 100%;
-    max-height: clamp(80px, 20vh, 168px);
+    max-height: clamp(60px, 14vh, 120px);
 
     object-fit: contain;
     object-position: left center;
 
-    margin: 0 0 24px 0px;
+    margin: 0 0 26px 0px;
     filter: drop-shadow(0 4px 24px var(--shadow-logo));
 }
 
@@ -671,7 +718,7 @@ h1 {
     background: var(--dot-idle);
 
     cursor: pointer;
-    transition: width 180ms ease, background-color 180ms ease;
+    transition: width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .hero-dot[aria-current="true"] {
@@ -736,6 +783,19 @@ h1 {
     margin-right: -24px;
     padding-right: 24px;
 
+    /* Headroom for the hover pop (see .media-card:hover) so the
+       row's overflow never clips the scaled card. The negative
+       margins cancel the extra box, keeping spacing identical. */
+    margin-top: -8px;
+    margin-bottom: -16px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+
+    /* Same trick on the left: the first card pops past the shelf
+       padding without the row's overflow slicing it. */
+    margin-left: -8px;
+    padding-left: 8px;
+
     scroll-behavior: auto;
     overscroll-behavior-x: contain;
 }
@@ -767,7 +827,7 @@ h1 {
 }
 
 .media-row.is-springing .media-track {
-    transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .media-row img {
@@ -784,7 +844,10 @@ h1 {
 .media-card {
     flex: 0 0 150px;
     min-width: 0;
-    transition: transform 200ms ease;
+
+    /* M3 motion: on-screen state change → Standard easing,
+       medium duration (300ms). Reads responsive but lands softly. */
+    transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .media-card--continue {
@@ -810,14 +873,14 @@ h1 {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 260ms ease-out;
 }
 
-.media-card:hover .media-image {
-    transform: scale(1.035);
+.media-card:hover {
+    transform: scale(1.045);
+    z-index: 5;
 }
 
-/* Continue Watching overlay: title lives on the artwork. */
+/* Continue Watching overlay: text stack lives on the artwork. */
 .media-card--continue .media-card-details {
     display: none;
 }
@@ -829,16 +892,16 @@ h1 {
     left: 0;
 
     /* Bottom padding clears the progress bar. */
-    padding: 28px 10px 16px;
+    padding: 40px 12px 16px;
 
     background: linear-gradient(transparent, rgba(var(--bg-rgb), 0.88));
     text-align: left;
 }
 
 .media-overlay-title {
-    margin: 0 0 2px;
+    margin: 0;
     font-size: 14px;
-    font-weight: 650;
+    font-weight: 600;
     color: var(--text-primary);
     white-space: nowrap;
     overflow: hidden;
@@ -851,10 +914,21 @@ h1 {
     transform-origin: left center;
 }
 
-.media-overlay p {
-    margin: 0;
+.media-overlay-episode {
+    margin: 0 0 3px;
+    color: var(--text-primary);
+    font-size: 10px;
+    font-weight: 550;
+    letter-spacing: 0.04em;
+}
+
+.media-overlay-sub {
+    margin: 3px 0 0;
     color: var(--text-muted);
     font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Playback progress */
@@ -864,7 +938,7 @@ h1 {
     bottom: 8px;
     left: 8px;
 
-    height: 4px;
+    height: 3px;
     overflow: hidden;
     border-radius: 99px;
     background: var(--track-frost);
@@ -874,6 +948,28 @@ h1 {
     height: 100%;
     background: var(--accent);
     border-radius: 99px;
+
+    /* M3 linear progress: the fill draws once the card is in view. */
+    transition: width 500ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Time-remaining badge on Continue Watching artwork. */
+.media-time-left {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+
+    padding: 3px 7px;
+    border-radius: 5px;
+
+    background: rgba(var(--bg-rgb), 0.78);
+    color: var(--text-primary);
+
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
 }
 
 /* Card text */
@@ -900,9 +996,21 @@ h1 {
 }
 
 .media-card-details p {
+    display: flex;
+    align-items: center;
+    gap: 3px;
     margin: 0;
     color: var(--text-muted);
     font-size: 11px;
+}
+
+.media-card-details p .material-symbols-rounded {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1;
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
 }
 
 /* Half-width windows and smaller: drop the synopsis to reduce clutter. */
@@ -912,15 +1020,6 @@ h1 {
     }
 }
 
-/* Very small screens: keep only year · rating · runtime in the
-   metadata line; genres (the longest part) are hidden with the
-   separator that introduced them. */
-@media (max-width: 480px) {
-    #featured-genres,
-    .meta-separator:has(+ #featured-genres) {
-        display: none;
-    }
-}
 
 @media (max-width: 640px) {
     .hero {
@@ -935,9 +1034,9 @@ h1 {
     }
 
     .hero-logo {
-        width: min(280px, 100%);
-        max-height: clamp(64px, 14svh, 105px);
-        margin-bottom: 18px;
+        width: min(220px, 100%);
+        max-height: clamp(48px, 11svh, 80px);
+        margin-bottom: 20px;
     }
 
     .hero-carousel {
@@ -958,11 +1057,11 @@ h1 {
         bottom: calc(12px + env(safe-area-inset-bottom));
         left: 12px;
 
-        /* Centered floating bar: capped just past content width so
-           no dead space sits inside the pill. Content is ~313px
+        /* Centered floating bar: hug content so side gaps equal
+           the 4px top/bottom padding. Content is ~313px
            (4×68px links + gaps + divider + padding). */
-        width: auto;
-        max-width: 316px;
+        width: fit-content;
+        max-width: calc(100vw - 24px);
         margin-inline: auto;
         height: auto;
         flex-direction: row;
@@ -981,7 +1080,6 @@ h1 {
            full-width square bar. */
         border: 1px solid var(--line-frost);
         box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.35);
-        background-clip: padding-box;
         overflow: clip;
 
         /* Same acrylic, fading upward instead of sideways. */
@@ -991,15 +1089,22 @@ h1 {
             var(--tint-rail-2) 70%,
             var(--tint-rail-3) 100%
         );
+        /* Must follow the background shorthand: keep the tint out of
+           the border ring so the hairline reads the same on all four
+           edges instead of the gradient's ends landing under the top
+           and bottom borders. */
+        background-clip: padding-box;
 
         /* Lighter blur for mobile GPUs. */
         -webkit-backdrop-filter: blur(18px) saturate(140%);
         backdrop-filter: blur(18px) saturate(140%);
 
-        /* Staged shrink: shell tightens after the labels clear.
-           (max-width animates smoothly; width: fit-content would
-           snap because auto isn't interpolable.) */
-        transition: padding 260ms ease 90ms, max-width 260ms ease 90ms;
+        /* Expand path: no delay so the shell leads content open.
+           The 90ms collapse delay lives on .is-compact so the
+           shell trails the labels shut. Width hugs content;
+           max-width only caps it. Long soft curve so the
+           growth lands gently instead of stopping flat. */
+        transition: padding 300ms cubic-bezier(0.2, 0, 0, 1), max-width 300ms cubic-bezier(0.2, 0, 0, 1), gap 300ms cubic-bezier(0.2, 0, 0, 1);
     }
 
     .sidebar.is-compact {
@@ -1009,6 +1114,7 @@ h1 {
         /* Tight cap matched to content (~191px: 4×44px links +
            tighter gaps + divider + padding). */
         max-width: 194px;
+        transition: padding 200ms cubic-bezier(0.2, 0, 0, 1) 90ms, max-width 200ms cubic-bezier(0.2, 0, 0, 1) 90ms, gap 200ms cubic-bezier(0.2, 0, 0, 1) 90ms;
     }
 
     .brand-mark {
@@ -1023,7 +1129,7 @@ h1 {
         width: auto;
         margin: 0;
         gap: 8px;
-        transition: gap 200ms ease 90ms;
+        transition: gap 300ms cubic-bezier(0.2, 0, 0, 1) 40ms;
     }
 
     .nav-icons a,
@@ -1036,17 +1142,23 @@ h1 {
         flex: none;
 
         /* Fixed uniform container: identical highlight box for
-           every icon regardless of label length. Horizontal padding
-           widens the highlight without touching icon size
-           (box-sizing is border-box globally). */
-        min-width: 68px;
+           every icon regardless of label length. Width alone sets
+           the size (min-width stays 0 so it never snaps ahead of
+           the width animation — that instant flip was killing the
+           expand). Horizontal padding widens the highlight without
+           touching icon size (box-sizing is border-box globally).
+           Explicit widths on both states so the box interpolates
+           instead of snapping (auto widths are not animatable). */
+        width: 68px;
+        min-width: 0;
         padding: 4px 8px;
-        transition: padding 260ms ease 90ms, gap 200ms ease 90ms, width 200ms ease 90ms, min-width 200ms ease 90ms;
+        transition: padding 300ms cubic-bezier(0.2, 0, 0, 1) 40ms, gap 300ms cubic-bezier(0.2, 0, 0, 1) 40ms, width 300ms cubic-bezier(0.2, 0, 0, 1) 40ms;
     }
 
     .sidebar.is-compact .nav-icons,
     .sidebar.is-compact .nav-icons-bottom {
         gap: 2px;
+        transition: gap 200ms cubic-bezier(0.2, 0, 0, 1) 90ms;
     }
 
     .sidebar.is-compact .nav-icons a,
@@ -1055,6 +1167,7 @@ h1 {
         gap: 0;
         width: 44px;
         min-width: 0;
+        transition: padding 200ms cubic-bezier(0.2, 0, 0, 1) 90ms, gap 200ms cubic-bezier(0.2, 0, 0, 1) 90ms, width 200ms cubic-bezier(0.2, 0, 0, 1) 90ms;
     }
 
     /* Highlighted box around the selected icon, echoing the
@@ -1080,15 +1193,21 @@ h1 {
         overflow: hidden;
         text-overflow: ellipsis;
 
-        /* Collapsible line: fades while shrinking so no sliver stays. */
+        /* Expand path: shell (no delay) opens first, icon boxes
+           follow at 40ms, text lands last at 140ms — the reverse
+           of the collapse order. (Collapse uses the delay-free
+           transition on .is-compact below.) */
         max-height: 12px;
         opacity: 1;
+        transform: translateY(0);
         overflow: hidden;
-        transition: opacity 140ms ease, max-height 180ms ease;
+        transition: opacity 140ms cubic-bezier(0.2, 0, 0, 1) 140ms, max-height 200ms cubic-bezier(0.2, 0, 0, 1) 140ms, transform 200ms cubic-bezier(0.2, 0, 0, 1) 140ms;
     }
 
     .sidebar.is-compact .nav-label {
         opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 140ms cubic-bezier(0.2, 0, 0, 1), max-height 200ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1);
         max-height: 0;
     }
 
@@ -1117,12 +1236,44 @@ h1 {
     .hero-logo {
         object-position: center;
         margin-inline: auto;
-        margin-bottom: 15px;
+        margin-bottom: 20px;
     }
 
+    /* Hero metadata: on mobile, show only Genre 1 • Genre 2 • Year/Period */
     .metadata {
         justify-content: center;
         margin-bottom: 10px;
+        gap: 10px;
+    }
+
+    .metadata .meta-separator,
+    .metadata .rating,
+    .metadata #featured-runtime {
+        display: none;
+    }
+
+    #featured-genres {
+        order: 1;
+        gap: 10px;
+    }
+
+    .genre-tag:not(:last-child)::after {
+        content: "•";
+        color: var(--text-separator);
+        margin-left: 10px;
+        margin-right: 0;
+    }
+
+    #featured-year {
+        order: 2;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    #featured-year::before {
+        content: "•";
+        color: var(--text-separator);
+        margin-right: 10px;
     }
 
     h1 {
@@ -1193,6 +1344,10 @@ h1 {
         margin: 0 16px 8px;
     }
 
+    .page-header {
+        padding: 20px 16px 16px;
+    }
+
     .search-status {
         margin: 12px 16px 16px;
     }
@@ -1213,7 +1368,8 @@ h1 {
 
     .nav-icons a,
     .nav-icons-bottom a {
-        min-width: 56px;
+        width: 56px;
+        min-width: 0;
     }
 }
 
@@ -1230,7 +1386,9 @@ h1 {
 }
 
 .media-card {
-    animation: card-enter 420ms ease both;
+    /* `backwards` (not `both`) so the finished enter animation stops
+       pinning `transform` and the hover pop can take effect. */
+    animation: card-enter 250ms cubic-bezier(0, 0, 0, 1) backwards;
 }
 
 @keyframes hero-content-enter {
@@ -1245,10 +1403,20 @@ h1 {
     }
 }
 
-@keyframes hero-dot {
+@keyframes view-fade-in {
     from {
         opacity: 0;
-        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes feedback-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
     }
 
     to {
@@ -1257,15 +1425,23 @@ h1 {
     }
 }
 
-.hero-content-enter {
-    animation: hero-content-enter 350ms ease both;
+/* Settings feedback: quick rise-in whenever it is re-shown. */
+.sp-feedback:not([hidden]) {
+    animation: feedback-enter var(--motion-duration-short4) var(--motion-ease-standard-decelerate) both;
+}
+
+/* Animate the copy's children individually so the action buttons
+   stay rigid in place while the logo and metadata slide in. */
+.hero-content-enter > *:not(.hero-actions) {
+    animation: hero-content-enter 250ms cubic-bezier(0, 0, 0, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .media-card,
     .media-image,
-    .hero-content-enter,
-    .hero-dot,
+    .hero-content-enter > *,
+    .media-progress-fill,
+    .sp-feedback,
     .sidebar,
     .sidebar .nav-icons,
     .sidebar .nav-icons-bottom,
