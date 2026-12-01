@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="discover.css">
   <script type="module" src="app.js"></script>
+  <script type="module" src="settings.js"></script>
 </head>
 <body>
     <aside class="sidebar">
@@ -409,7 +410,7 @@
                 </section>
 
                 <div class="sp-form-actions">
-                    <p class="sp-form-note"><span class="material-symbols-rounded" aria-hidden="true">info</span> Prototype only — preferences are not saved.</p>
+                    <p class="sp-form-note"><span class="material-symbols-rounded" aria-hidden="true">info</span> Saved locally in this browser — no account sync.</p>
                     <div class="sp-action-buttons">
                         <button class="sp-button sp-button-quiet" type="reset">Reset</button>
                         <button class="sp-button sp-button-primary" type="submit"><span class="material-symbols-rounded" aria-hidden="true">check</span> Save changes</button>
@@ -422,9 +423,9 @@
 
     <section id="profile" class="page-view" hidden>
         <header class="page-header">
-            <p class="page-eyebrow">YOUR ACCOUNT</p>
+            <p class="page-eyebrow">PROTOTYPE PROFILE</p>
             <h2>Profile</h2>
-            <p>Manage your profile information and settings.</p>
+            <p>Sample account data only — no real account is connected.</p>
         </header>
         <div class="sp-scope">
             <div class="sp-profile-hero sp-panel">
@@ -458,9 +459,6 @@
                         <div><dt>Plan</dt><dd>Bastet Standard <span class="sp-detail-note">· Monthly</span></dd></div>
                         <div><dt>Next billing date</dt><dd>November 12, 2026</dd></div>
                     </dl>
-                    <a class="sp-text-link" href="#settings">
-                        Manage account preferences <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
-                    </a>
                 </section>
 
                 <nav class="sp-panel sp-account-menu" aria-label="Account menu">
@@ -498,6 +496,7 @@
                     Sign out
                 </button>
             </div>
+            <p class="sp-feedback" id="sp-profile-feedback" role="status" aria-live="polite" hidden></p>
         </div>
     </section>
     </main>

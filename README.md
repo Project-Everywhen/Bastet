@@ -10,6 +10,12 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 4. Start VS Code Live Server and open the served `index.html`. Don't open the HTML using a `file://` URL because JavaScript modules need to be served over HTTP.
 5. Refresh the page. The featured carousel should load the first movie's backdrop and use a transparent logo when TMDB has one. If there is no logo, the title is shown as styled text.
 
+## Settings preferences
+
+Settings are handled by `settings.js`, which `index.html` loads after `app.js`. Preferences (appearance, playback switches, language/subtitles/caption style, privacy and account toggles) are stored in `localStorage` under `bastet.preferences.v1`. They are local to the browser and are not synced to an account. Reset restores the markup defaults but does not save them until **Save changes** is selected.
+
+The current palette is dark-only, so Light/System preferences are stored and exposed as `data-appearance` / `data-resolved-appearance` on `<html>` for future theme CSS. They do not repaint the app yet.
+
 ## Choosing the featured movies
 
 Edit `FEATURED_MOVIES` in `config.js`. Each entry is a direct TMDB ID plus its media type. `query`/`year` are human-readable labels/fallbacks only — no search is performed:
