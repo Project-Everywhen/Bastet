@@ -19,8 +19,8 @@
     --accent-ink: #111111;
     --accent-hover: #e1e0e0;
 
-    /* Custom theme seed. settings.js replaces these on <html> when the
-       Custom color input changes; the Custom theme reads them. */
+    /* Custom theme seed. settings.js replaces these on <html> when a
+       custom theme is applied; the Custom theme reads them. */
     --custom-accent: #ff4d8d;
     --custom-accent-ink: #111111;
     --custom-accent-hover: #ff70a4;

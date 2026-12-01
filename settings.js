@@ -39,16 +39,65 @@ const SELECT_FIELDS = [
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const DARK_BACKGROUND = "#080909"; // Keep in sync with --bg in styles.css.
 const MIN_ACCENT_CONTRAST = 4.5;
+const DEFAULT_RECENT_THEMES = [
+    "#ef4444",
+    "#f97316",
+    "#fbbf24",
+    "#10b981",
+    "#22d3ee",
+    "#3b82f6",
+    "#9466ff",
+    "#ec4899",
+    "#ffffff"
+];
+const MAX_RECENT_THEMES = DEFAULT_RECENT_THEMES.length;
 
 const settingsForm = document.querySelector("#sp-settings-form");
 const settingsFeedback = document.querySelector("#sp-feedback");
 const profileFeedback = document.querySelector("#sp-profile-feedback");
 const customThemeInput = settingsForm?.elements.customTheme || null;
+const customThemeChoice = settingsForm?.querySelector('.sp-theme-choice[data-swatch="custom"]') || null;
+const themeDialog = document.querySelector("#sp-theme-dialog");
+const themeDialogSave = document.querySelector("#sp-theme-save");
+const themePreviewBar = document.querySelector("#sp-theme-preview-bar");
+const themePreviewButton = document.querySelector("#sp-theme-preview-button");
+const themePreviewNote = document.querySelector("#sp-theme-preview-note");
+const recentThemeList = document.querySelector("#sp-theme-swatches");
+const hueSlider = document.querySelector("#sp-theme-hue");
+const saturationSlider = document.querySelector("#sp-theme-saturation");
+const brightnessSlider = document.querySelector("#sp-theme-brightness");
+const hueValue = document.querySelector("#sp-theme-hue-value");
+const saturationValue = document.querySelector("#sp-theme-saturation-value");
+const brightnessValue = document.querySelector("#sp-theme-brightness-value");
+const hexInput = document.querySelector("#sp-theme-hex-input");
+const hexError = document.querySelector("#sp-theme-hex-error");
+
+let recentThemeColors = [...DEFAULT_RECENT_THEMES];
+let draftColor = DEFAULT_CUSTOM_THEME;
+let previousTheme = DEFAULT_THEME;
+let bodyOverflowBeforeDialog = "";
+let bodyPaddingBeforeDialog = "";
 
 function normalizeThemeColor(value) {
     return typeof value === "string" && HEX_COLOR.test(value)
         ? value.toLowerCase()
         : null;
+}
+
+// The hex field accepts shorthand as a convenience, but stored colors and
+// the custom theme tokens always use six digits.
+function parseHexColor(value) {
+    if (typeof value !== "string") {
+        return null;
+    }
+
+    const raw = value.trim().replace(/^#/, "");
+
+    if (/^[0-9a-f]{3}$/i.test(raw)) {
+        return `#${raw.split("").map(character => character + character).join("").toLowerCase()}`;
+    }
+
+    return /^[0-9a-f]{6}$/i.test(raw) ? `#${raw.toLowerCase()}` : null;
 }
 
 // Capture the markup defaults before any stored preference is applied.
@@ -60,7 +109,8 @@ function readFormPreferences() {
 
     const preferences = {
         theme: settingsForm.elements.theme?.value || DEFAULT_THEME,
-        customTheme: normalizeThemeColor(customThemeInput?.value) || DEFAULT_CUSTOM_THEME
+        customTheme: normalizeThemeColor(customThemeInput?.value) || DEFAULT_CUSTOM_THEME,
+        recentCustomThemes: [...recentThemeColors]
     };
 
     SWITCH_FIELDS.forEach(name => {
@@ -101,6 +151,18 @@ function sanitizePreferences(candidate) {
 
     if (customTheme) {
         preferences.customTheme = customTheme;
+    }
+
+    if (Array.isArray(candidate.recentCustomThemes)) {
+        const recentCustomThemes = candidate.recentCustomThemes
+            .map(normalizeThemeColor)
+            .filter(Boolean)
+            .filter((color, index, colors) => colors.indexOf(color) === index)
+            .slice(0, MAX_RECENT_THEMES);
+
+        if (recentCustomThemes.length) {
+            preferences.recentCustomThemes = recentCustomThemes;
+        }
     }
 
     SWITCH_FIELDS.forEach(name => {
@@ -173,6 +235,13 @@ function applyPreferencesToForm(preferences) {
         customThemeInput.value = preferences.customTheme;
     }
 
+    recentThemeColors = Array.isArray(preferences.recentCustomThemes)
+        ? [...preferences.recentCustomThemes]
+        : [...DEFAULT_RECENT_THEMES];
+    draftColor = normalizeThemeColor(preferences.customTheme) || DEFAULT_CUSTOM_THEME;
+    previousTheme = THEME_VALUES.includes(preferences.theme) ? preferences.theme : DEFAULT_THEME;
+    renderRecentThemeColors();
+
     SWITCH_FIELDS.forEach(name => {
         const control = settingsForm.elements[name];
 
@@ -238,6 +307,69 @@ function mixColors(hex, targetHex, weight) {
     return `#${channels.join("")}`;
 }
 
+function hexToHsb(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const red = r / 255;
+    const green = g / 255;
+    const blue = b / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const delta = max - min;
+
+    let hue = 0;
+
+    if (delta !== 0) {
+        if (max === red) {
+            hue = ((green - blue) / delta) % 6;
+        } else if (max === green) {
+            hue = (blue - red) / delta + 2;
+        } else {
+            hue = (red - green) / delta + 4;
+        }
+
+        hue *= 60;
+
+        if (hue < 0) {
+            hue += 360;
+        }
+    }
+
+    return {
+        h: Math.round(hue) % 360,
+        s: Math.round(max === 0 ? 0 : (delta / max) * 100),
+        b: Math.round(max * 100)
+    };
+}
+
+function hsbToHex(hue, saturation, brightness) {
+    const normalizedHue = ((hue % 360) + 360) % 360;
+    const normalizedSaturation = Math.min(100, Math.max(0, saturation)) / 100;
+    const normalizedBrightness = Math.min(100, Math.max(0, brightness)) / 100;
+    const chroma = normalizedBrightness * normalizedSaturation;
+    const intermediate = chroma * (1 - Math.abs(((normalizedHue / 60) % 2) - 1));
+    const match = normalizedBrightness - chroma;
+
+    let channels;
+
+    if (normalizedHue < 60) {
+        channels = [chroma, intermediate, 0];
+    } else if (normalizedHue < 120) {
+        channels = [intermediate, chroma, 0];
+    } else if (normalizedHue < 180) {
+        channels = [0, chroma, intermediate];
+    } else if (normalizedHue < 240) {
+        channels = [0, intermediate, chroma];
+    } else if (normalizedHue < 300) {
+        channels = [intermediate, 0, chroma];
+    } else {
+        channels = [chroma, 0, intermediate];
+    }
+
+    return `#${channels
+        .map(channel => Math.round((channel + match) * 255).toString(16).padStart(2, "0"))
+        .join("")}`;
+}
+
 // Very dark picks would vanish as a nav icon or progress fill on the dark
 // canvas, so lift them toward white until they stay visible.
 function ensureAccentVisibility(hex) {
@@ -296,6 +428,229 @@ function applyTheme(theme) {
     const nextTheme = THEME_VALUES.includes(theme) ? theme : DEFAULT_THEME;
 
     document.documentElement.dataset.theme = nextTheme;
+}
+
+function updateSliderLabels(hsb) {
+    if (hueValue) {
+        hueValue.textContent = `${hsb.h}°`;
+    }
+
+    if (saturationValue) {
+        saturationValue.textContent = `${hsb.s}%`;
+    }
+
+    if (brightnessValue) {
+        brightnessValue.textContent = `${hsb.b}%`;
+    }
+}
+
+function updateSliderTracks(hsb) {
+    // HSB and HSL describe lightness differently; the track gradients only
+    // need the matching HSL lightness for the current pick.
+    const lightness = Math.round((hsb.b / 100) * (1 - (hsb.s / 100) / 2) * 100);
+
+    if (hueSlider) {
+        hueSlider.style.setProperty(
+            "--range-track",
+            "linear-gradient(90deg, #ff0000, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000)"
+        );
+    }
+
+    if (saturationSlider) {
+        saturationSlider.style.setProperty(
+            "--range-track",
+            `linear-gradient(90deg, hsl(${hsb.h}, 0%, ${lightness}%), hsl(${hsb.h}, 100%, ${lightness}%))`
+        );
+    }
+
+    if (brightnessSlider) {
+        brightnessSlider.style.setProperty(
+            "--range-track",
+            `linear-gradient(90deg, #000000, hsl(${hsb.h}, ${hsb.s}%, 50%))`
+        );
+    }
+}
+
+function updatePreview(color) {
+    const accent = ensureAccentVisibility(color);
+    const { ink } = deriveAccentTokens(accent);
+    const adjusted = accent !== color;
+
+    themePreviewBar?.style.setProperty("--preview-color", color);
+    themePreviewButton?.style.setProperty("--preview-accent", accent);
+    themePreviewButton?.style.setProperty("--preview-ink", ink);
+
+    if (themePreviewNote) {
+        themePreviewNote.hidden = !adjusted;
+        themePreviewNote.textContent = adjusted
+            ? `Lightened to ${accent.toUpperCase()} so it stays readable on dark surfaces.`
+            : "";
+    }
+}
+
+function syncRecentThemeSelection() {
+    recentThemeList?.querySelectorAll(".sp-theme-swatch-option").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.color === draftColor));
+    });
+}
+
+function renderRecentThemeColors() {
+    if (!recentThemeList) {
+        return;
+    }
+
+    recentThemeList.replaceChildren(
+        ...recentThemeColors.map(color => {
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.className = "sp-theme-swatch-option";
+            button.dataset.color = color;
+            button.style.setProperty("--option-color", color);
+            button.setAttribute("aria-label", `Use ${color.toUpperCase()}`);
+            button.setAttribute("aria-pressed", String(color === draftColor));
+            button.addEventListener("click", () => setDraftColor(color));
+
+            return button;
+        })
+    );
+}
+
+function addRecentThemeColor(color) {
+    const normalized = normalizeThemeColor(color);
+
+    if (!normalized) {
+        return;
+    }
+
+    recentThemeColors = [
+        normalized,
+        ...recentThemeColors.filter(item => item !== normalized)
+    ].slice(0, MAX_RECENT_THEMES);
+    renderRecentThemeColors();
+}
+
+function updateDraftPresentation(color, hsb, { syncHexInput = true } = {}) {
+    draftColor = color;
+    updateSliderLabels(hsb);
+    updateSliderTracks(hsb);
+    updatePreview(color);
+    clearHexError();
+
+    if (syncHexInput && hexInput) {
+        hexInput.value = color.toUpperCase();
+    }
+
+    syncRecentThemeSelection();
+}
+
+function setDraftColor(color, { syncHexInput = true } = {}) {
+    const normalized = normalizeThemeColor(color);
+
+    if (!normalized) {
+        return;
+    }
+
+    const hsb = hexToHsb(normalized);
+
+    if (hueSlider) {
+        hueSlider.value = String(hsb.h);
+    }
+
+    if (saturationSlider) {
+        saturationSlider.value = String(hsb.s);
+    }
+
+    if (brightnessSlider) {
+        brightnessSlider.value = String(hsb.b);
+    }
+
+    updateDraftPresentation(normalized, hsb, { syncHexInput });
+}
+
+function handleSliderInput() {
+    if (!hueSlider || !saturationSlider || !brightnessSlider) {
+        return;
+    }
+
+    const hsb = {
+        h: Number(hueSlider.value),
+        s: Number(saturationSlider.value),
+        b: Number(brightnessSlider.value)
+    };
+
+    updateDraftPresentation(hsbToHex(hsb.h, hsb.s, hsb.b), hsb);
+}
+
+function setHexError() {
+    hexInput?.setAttribute("aria-invalid", "true");
+
+    if (hexError) {
+        hexError.hidden = false;
+    }
+}
+
+function clearHexError() {
+    hexInput?.removeAttribute("aria-invalid");
+
+    if (hexError) {
+        hexError.hidden = true;
+    }
+}
+
+function openThemeDialog() {
+    if (!themeDialog || themeDialog.open) {
+        return;
+    }
+
+    const initialColor = normalizeThemeColor(customThemeInput?.value) || DEFAULT_CUSTOM_THEME;
+
+    setDraftColor(initialColor);
+    renderRecentThemeColors();
+    themeDialog.showModal();
+
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
+    bodyOverflowBeforeDialog = document.body.style.overflow;
+    bodyPaddingBeforeDialog = document.body.style.paddingRight;
+    document.body.style.overflow = "hidden";
+
+    if (scrollbarWidth > 0) {
+        document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+}
+
+function closeThemeDialog() {
+    if (themeDialog?.open) {
+        themeDialog.close();
+    }
+}
+
+// Saving the dialog only applies the accent to the form and the page.
+// The main Save changes button still owns localStorage persistence.
+function saveThemeFromDialog() {
+    const parsed = parseHexColor(hexInput?.value || "");
+
+    if (!parsed) {
+        setHexError();
+        hexInput?.focus();
+        return;
+    }
+
+    const accent = applyCustomTheme(parsed);
+    const customOption = settingsForm?.querySelector('input[name="theme"][value="custom"]');
+
+    draftColor = accent;
+    previousTheme = "custom";
+
+    if (customOption) {
+        customOption.checked = true;
+    }
+
+    applyTheme("custom");
+    addRecentThemeColor(accent);
+    clearFeedback(settingsFeedback);
+    closeThemeDialog();
 }
 
 function announce(feedbackElement, message) {
@@ -365,30 +720,89 @@ if (settingsForm) {
         // A stale "saved" message would misrepresent the edited form.
         clearFeedback(settingsFeedback);
 
-        if (event.target.matches('input[name="theme"]')) {
-            applyTheme(event.target.value);
-        }
-    });
-
-    settingsForm.addEventListener("input", event => {
-        if (!event.target.matches('input[name="customTheme"]')) {
+        if (!event.target.matches('input[name="theme"]')) {
             return;
         }
 
-        // Picking a custom color should immediately preview that accent.
-        clearFeedback(settingsFeedback);
-        applyCustomTheme(event.target.value);
+        // Custom is applied by the dialog's Save theme button. Keyboard
+        // selection therefore reopens the picker instead of switching early.
+        if (event.target.value === "custom") {
+            const fallbackTheme = settingsForm.querySelector(
+                `input[name="theme"][value="${previousTheme}"]`
+            );
 
-        const customThemeOption = settingsForm.querySelector(
-            'input[name="theme"][value="custom"]'
-        );
+            if (fallbackTheme) {
+                fallbackTheme.checked = true;
+            }
 
-        if (customThemeOption) {
-            customThemeOption.checked = true;
+            openThemeDialog();
+            return;
         }
 
-        applyTheme("custom");
+        previousTheme = event.target.value;
+        applyTheme(event.target.value);
     });
+
+    customThemeChoice?.addEventListener("click", event => {
+        event.preventDefault();
+        openThemeDialog();
+    });
+}
+
+[hueSlider, saturationSlider, brightnessSlider].forEach(slider => {
+    slider?.addEventListener("input", handleSliderInput);
+});
+
+hexInput?.addEventListener("input", () => {
+    const parsed = parseHexColor(hexInput.value);
+
+    if (!parsed) {
+        if (!hexInput.value.trim()) {
+            clearHexError();
+        }
+
+        return;
+    }
+
+    setDraftColor(parsed, { syncHexInput: false });
+});
+
+hexInput?.addEventListener("blur", () => {
+    const parsed = parseHexColor(hexInput.value);
+
+    if (parsed) {
+        setDraftColor(parsed);
+    } else if (hexInput.value.trim()) {
+        setHexError();
+    }
+});
+
+hexInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        saveThemeFromDialog();
+    }
+});
+
+if (themeDialog) {
+    themeDialog.querySelectorAll("[data-theme-dialog-close]").forEach(button => {
+        button.addEventListener("click", closeThemeDialog);
+    });
+
+    themeDialogSave?.addEventListener("click", saveThemeFromDialog);
+
+    themeDialog.addEventListener("click", event => {
+        if (event.target === themeDialog) {
+            closeThemeDialog();
+        }
+    });
+
+    themeDialog.addEventListener("close", () => {
+        document.body.style.overflow = bodyOverflowBeforeDialog;
+        document.body.style.paddingRight = bodyPaddingBeforeDialog;
+    });
+
+    window.addEventListener("hashchange", closeThemeDialog);
 }
 
 // Profile placeholders honestly report that they are prototype-only.
