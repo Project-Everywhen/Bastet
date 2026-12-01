@@ -75,6 +75,7 @@ const hexError = document.querySelector("#sp-theme-hex-error");
 let recentThemeColors = [...DEFAULT_RECENT_THEMES];
 let draftColor = DEFAULT_CUSTOM_THEME;
 let previousTheme = DEFAULT_THEME;
+let themeDialogOpened = false;
 let bodyOverflowBeforeDialog = "";
 let bodyPaddingBeforeDialog = "";
 
@@ -608,6 +609,7 @@ function openThemeDialog() {
     setDraftColor(initialColor);
     renderRecentThemeColors();
     themeDialog.showModal();
+    themeDialogOpened = true;
 
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
 
@@ -620,10 +622,24 @@ function openThemeDialog() {
     }
 }
 
+// Restore scrolling as soon as the dialog closes instead of waiting for the
+// close event, which some browsers dispatch a few frames later.
+function restorePageScroll() {
+    if (!themeDialogOpened || themeDialog?.open) {
+        return;
+    }
+
+    themeDialogOpened = false;
+    document.body.style.overflow = bodyOverflowBeforeDialog;
+    document.body.style.paddingRight = bodyPaddingBeforeDialog;
+}
+
 function closeThemeDialog() {
     if (themeDialog?.open) {
         themeDialog.close();
     }
+
+    restorePageScroll();
 }
 
 // Saving the dialog only applies the accent to the form and the page.
@@ -745,6 +761,7 @@ if (settingsForm) {
 
     customThemeChoice?.addEventListener("click", event => {
         event.preventDefault();
+        customThemeChoice.querySelector('input[name="theme"]')?.focus();
         openThemeDialog();
     });
 }
@@ -797,10 +814,12 @@ if (themeDialog) {
         }
     });
 
-    themeDialog.addEventListener("close", () => {
-        document.body.style.overflow = bodyOverflowBeforeDialog;
-        document.body.style.paddingRight = bodyPaddingBeforeDialog;
+    themeDialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeThemeDialog();
     });
+
+    themeDialog.addEventListener("close", restorePageScroll);
 
     window.addEventListener("hashchange", closeThemeDialog);
 }
