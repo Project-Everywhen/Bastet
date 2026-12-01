@@ -14,7 +14,7 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 
 Settings are handled by `settings.js`, which `index.html` loads after `app.js`. Preferences (appearance, playback switches, language/subtitles/caption style, privacy and account toggles) are stored in `localStorage` under `bastet.preferences.v1`. They are local to the browser and are not synced to an account. Reset restores the markup defaults but does not save them until **Save changes** is selected.
 
-The current palette is dark-only, so Light/System preferences are stored and exposed as `data-appearance` / `data-resolved-appearance` on `<html>` for future theme CSS. They do not repaint the app yet.
+The palette is defined in `styles.css` and supports **Light**, **Dark**, and **System** appearance. The resolved choice is applied as `data-appearance` / `data-resolved-appearance` on `<html>`, and System follows `prefers-color-scheme` changes while the page is open. A small inline bootstrap in `index.html` reads the stored appearance before the stylesheets paint, so a saved light theme does not flash dark on load.
 
 ## Choosing the featured movies
 

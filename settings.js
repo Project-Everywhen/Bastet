@@ -30,6 +30,7 @@ const settingsForm = document.querySelector("#sp-settings-form");
 const settingsFeedback = document.querySelector("#sp-feedback");
 const profileFeedback = document.querySelector("#sp-profile-feedback");
 const systemAppearanceMedia = window.matchMedia("(prefers-color-scheme: light)");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
 let activeAppearance = null;
 
@@ -169,9 +170,8 @@ function resolveAppearance(preference) {
     return preference === "light" ? "light" : "dark";
 }
 
-// The current palette is dark-only. Expose the preference and the
-// resolved choice on <html> so future theme CSS can respond without
-// this module having to know about theme tokens.
+// Mirror the resolved theme onto <html>. The CSS palette reads the
+// resolved value, while the raw preference stays available to modules.
 function applyAppearance(preference) {
     const resolved = resolveAppearance(preference);
     const root = document.documentElement;
@@ -179,6 +179,10 @@ function applyAppearance(preference) {
     activeAppearance = preference;
     root.dataset.appearance = preference;
     root.dataset.resolvedAppearance = resolved;
+
+    if (themeColorMeta) {
+        themeColorMeta.content = resolved === "light" ? "#f3f1ec" : "#080909";
+    }
 
     root.dispatchEvent(new CustomEvent("bastet:appearancechange", {
         detail: { preference, resolved }
@@ -220,13 +224,9 @@ function savePreferences() {
 
     applyAppearance(preferences.appearance);
 
-    const appearanceNote = preferences.appearance === "dark"
-        ? ""
-        : " This build still uses the dark palette; the preference is stored for future themes.";
-
     announce(
         settingsFeedback,
-        `Preferences saved on this device.${appearanceNote}`
+        "Preferences saved on this device."
     );
 }
 

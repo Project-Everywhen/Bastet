@@ -5,6 +5,8 @@
    Color system. Every colored surface and text in the app reads from
    these variables, so a future accent theme only needs to override
    this block (e.g. `html[data-theme="ember"] { --accent: ...; }`).
+   The light appearance overrides the same tokens in the
+   `html[data-resolved-appearance="light"]` block below.
    `-rgb` triplets feed every translucent layer via rgba(), keeping
    tints, scrims, and frosts in sync with their base color.
    ———————————————————————————————————————————————————————————————— */
@@ -66,6 +68,8 @@
     /* Shadows. */
     --shadow-text: rgba(var(--shadow-rgb), 0.55);
     --shadow-logo: rgba(var(--shadow-rgb), 0.45);
+    --hero-text-shadow: var(--shadow-text);
+    --media-logo-filter: drop-shadow(0 4px 24px var(--shadow-logo));
 
     /* M3 motion tokens (m3.material.io/styles/motion). Curves and
        durations mirror the Material 3 system tokens. Pair them per
@@ -105,6 +109,102 @@
     --status-dot: #8acb9a;
     --switch-track: #37373a;
     --switch-knob: #c5c5c8;
+}
+
+/* ————————————————————————————————————————————————————————————————
+   Light appearance. `settings.js` writes data-resolved-appearance on
+   <html>; the inline bootstrap in index.html applies the stored choice
+   before first paint. Only tokens and fixed-artwork treatments change
+   here — layout, spacing and component geometry stay identical.
+   ———————————————————————————————————————————————————————————————— */
+html[data-resolved-appearance="light"] {
+    color-scheme: light;
+
+    /* Brand accent flips to ink so primary actions stay high-contrast. */
+    --accent: #17181a;
+    --accent-ink: #fbfaf7;
+    --accent-hover: #2f3033;
+
+    /* Base channels. */
+    --bg: #f3f1ec;
+    --bg-rgb: 243, 241, 236;
+    --ink-rgb: 252, 251, 248;
+    --frost-rgb: 18, 20, 23;
+    --shadow-rgb: 0, 0, 0;
+
+    /* Solid surfaces. */
+    --surface-raised: #fbfaf7;
+    --surface-control: #e9e6e0;
+    --surface-control-hover: #dcd8d1;
+    --surface-placeholder: #e5e2dc;
+
+    /* Text. */
+    --text-primary: #17181a;
+    --text-display: #17130c;
+    --text-strong: #2b2a27;
+    --text-body: #35332f;
+    --text-quiet: #232322;
+    --text-nav: #626268;
+    --text-muted: #66666c;
+    --text-faint: #6c6c72;
+    --text-soft: #54545a;
+    --text-separator: #9a9893;
+
+    /* Translucent ink replaces the dark theme's translucent white. */
+    --line-frost: rgba(var(--frost-rgb), 0.12);
+    --line-frost-strong: rgba(var(--frost-rgb), 0.32);
+    --control-frost: rgba(var(--frost-rgb), 0.08);
+    --control-frost-hover: rgba(var(--frost-rgb), 0.16);
+    --track-frost: rgba(var(--frost-rgb), 0.25);
+    --dot-idle: rgba(var(--frost-rgb), 0.35);
+
+    /* Light acrylic tints for the rail and artwork controls. */
+    --tint-rail-1: rgba(var(--ink-rgb), 0.82);
+    --tint-rail-2: rgba(var(--ink-rgb), 0.55);
+    --tint-rail-3: rgba(var(--ink-rgb), 0);
+    --tint-control: rgba(var(--ink-rgb), 0.68);
+    --tint-control-hover: rgba(var(--ink-rgb), 0.9);
+
+    /* Hero readability scrim. */
+    --scrim-1: rgba(var(--bg-rgb), 0.94);
+    --scrim-2: rgba(var(--bg-rgb), 0.68);
+    --scrim-3: rgba(var(--bg-rgb), 0.22);
+    --scrim-4: rgba(var(--bg-rgb), 0);
+
+    /* Shadows. */
+    --shadow-text: rgba(var(--shadow-rgb), 0.18);
+    --shadow-logo: rgba(var(--shadow-rgb), 0.2);
+    --hero-text-shadow: rgba(255, 255, 255, 0.65);
+    --media-logo-filter: brightness(0) saturate(100%) drop-shadow(0 2px 12px var(--shadow-logo));
+
+    /* State semantics. */
+    --danger-text: #9b2c24;
+    --danger-line: rgba(155, 44, 36, 0.28);
+    --danger-fill: rgba(155, 44, 36, 0.06);
+    --danger-fill-hover: rgba(155, 44, 36, 0.12);
+    --status-text: #226b38;
+    --status-line: rgba(34, 107, 56, 0.24);
+    --status-dot: #2f8f4b;
+    --switch-track: #c9c5be;
+    --switch-knob: #ffffff;
+}
+
+/* The light rail is a pale surface; deepen the mid-gray mark so it
+   still reads. The film grain becomes almost invisible on paper. */
+html[data-resolved-appearance="light"] .brand-logo {
+    filter: brightness(0.55);
+}
+
+html[data-resolved-appearance="light"] .sidebar::after {
+    opacity: 0.035;
+}
+
+/* The pale rail needs a hairline to separate it from page content on
+   desktop; the mobile pill already carries its own border. */
+@media (min-width: 769px) {
+    html[data-resolved-appearance="light"] .sidebar {
+        box-shadow: 1px 0 0 var(--line-frost);
+    }
 }
 
 /* Predictable element sizing */
@@ -493,7 +593,7 @@ button {
     width: min(760px, 68%);
 
     /* Keep text legible over brighter artwork. */
-    text-shadow: 0 2px 18px var(--shadow-text);
+    text-shadow: 0 2px 18px var(--hero-text-shadow);
 }
 
 h1 {
@@ -635,7 +735,7 @@ h1 {
     object-position: left center;
 
     margin: 0 0 26px 0px;
-    filter: drop-shadow(0 4px 24px var(--shadow-logo));
+    filter: var(--media-logo-filter);
 }
 
 .hero-logo[hidden] {
