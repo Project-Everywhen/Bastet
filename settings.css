@@ -2,8 +2,7 @@
    All page-specific styles are scoped to .sp-scope.
    Every color reads straight from the main theme system (:root in
    styles.css). Literals remain only where they depict fixed imagery:
-   light/dark theme preview swatches and the avatar gradient (which has
-   a light-appearance override below). */
+   the theme swatches and the avatar gradient. */
 
 .sp-scope {
   width: min(100%, 1120px);
@@ -108,13 +107,6 @@
   font-weight: 650;
   letter-spacing: -.06em;
   box-shadow: inset 0 1px 0 rgba(var(--frost-rgb), .12);
-}
-
-/* Pale disc in light appearance, so the dark initials keep contrast. */
-html[data-resolved-appearance="light"] .sp-scope .sp-avatar {
-  background: linear-gradient(145deg, #f0ede6, #d9d4ca 72%);
-  color: var(--accent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65);
 }
 
 .sp-scope .sp-profile-intro { flex: 1 1 auto; min-width: 0; }
@@ -257,61 +249,139 @@ html[data-resolved-appearance="light"] .sp-scope .sp-avatar {
 .sp-scope .sp-heading-copy h3 { margin-bottom: 3px; font-size: 16px; }
 .sp-scope .sp-heading-copy p { margin-bottom: 0; color: var(--text-muted); font-size: 12px; }
 
-.sp-scope .sp-appearance-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+.sp-scope .sp-theme-picker {
   margin: 22px 0 0;
   padding: 0;
   border: 0;
 }
-.sp-scope .sp-theme-option {
+.sp-scope .sp-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.sp-scope .sp-theme-choice {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
+  justify-items: center;
+  gap: 9px;
   min-width: 0;
-  padding: 12px;
+  padding: 14px 10px 12px;
   border: 1px solid var(--line-frost);
   border-radius: 14px;
   cursor: pointer;
   transition: border-color var(--motion-duration-short4) var(--motion-ease-standard), background var(--motion-duration-short4) var(--motion-ease-standard);
 }
-.sp-scope .sp-theme-option:has(input:checked) { border-color: rgba(var(--frost-rgb), .58); background: rgba(var(--frost-rgb), .045); }
-.sp-scope .sp-theme-option:focus-within { outline: 2px solid var(--text-primary); outline-offset: 3px; }
-.sp-scope .sp-theme-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.sp-scope .sp-theme-preview {
-  display: flex;
-  grid-column: 1 / -1;
-  flex-direction: column;
-  gap: 6px;
-  height: 74px;
-  padding: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(var(--frost-rgb), .1);
-  border-radius: 9px;
+.sp-scope .sp-theme-choice:hover {
+  border-color: rgba(var(--frost-rgb), .22);
+  background: rgba(var(--frost-rgb), .025);
 }
-.sp-scope .sp-theme-preview i { display: block; height: 5px; border-radius: 8px; }
-.sp-scope .sp-theme-preview i:first-child { width: 58%; height: 8px; }
-.sp-scope .sp-theme-preview i:nth-child(2) { width: 82%; }
-.sp-scope .sp-theme-preview i:nth-child(3) { width: 42%; }
-.sp-scope .sp-theme-preview-light { background: #f1f0ed; }
-.sp-scope .sp-theme-preview-light i { background: #c8c7c4; }
-.sp-scope .sp-theme-preview-light i:first-child { background: #343436; }
-.sp-scope .sp-theme-preview-dark { background: #171719; }
-.sp-scope .sp-theme-preview-dark i { background: #414145; }
-.sp-scope .sp-theme-preview-dark i:first-child { background: #efeeeb; }
-.sp-scope .sp-theme-preview-system { background: linear-gradient(115deg, #f1f0ed 0 49%, #171719 50%); }
-.sp-scope .sp-theme-preview-system i { background: #777; }
-.sp-scope .sp-theme-preview-system i:first-child { background: linear-gradient(90deg, #343436 0 49%, #efeeeb 50%); }
-.sp-scope .sp-theme-label { display: grid; gap: 2px; min-width: 0; }
-.sp-scope .sp-theme-label strong { font-size: 13px; font-weight: 600; }
-.sp-scope .sp-theme-label small { color: var(--text-muted); font-size: 11px; }
-.sp-scope .sp-radio-mark { position: relative; width: 17px; height: 17px; border: 1px solid var(--text-muted); border-radius: 50%; transition: border-color var(--motion-duration-short3) var(--motion-ease-standard); }
-.sp-scope .sp-radio-mark::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--text-primary); transform: scale(0); transition: transform var(--motion-duration-short4) var(--motion-ease-emphasized-decelerate); }
-.sp-scope .sp-theme-option input:checked ~ .sp-radio-mark { border-color: var(--text-primary); }
-.sp-scope .sp-theme-option input:checked ~ .sp-radio-mark::after { transform: scale(1); }
+.sp-scope .sp-theme-choice:has(input:checked) {
+  border-color: rgba(var(--frost-rgb), .58);
+  background: rgba(var(--frost-rgb), .045);
+}
+.sp-scope .sp-theme-choice:has(input:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
+}
+.sp-scope .sp-theme-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.sp-scope .sp-theme-swatch {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--swatch, #ffffff);
+  color: var(--swatch-ink, #111111);
+  box-shadow: inset 0 0 0 1px rgba(var(--frost-rgb), .08);
+}
+.sp-scope .sp-theme-choice:has(input:checked) .sp-theme-swatch {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
+}
+.sp-scope .sp-theme-swatch .material-symbols-rounded {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  line-height: 1;
+  font-variation-settings: "FILL" 0, "wght" 600, "GRAD" 0, "opsz" 20;
+}
+.sp-scope .sp-theme-check,
+.sp-scope .sp-theme-pencil {
+  transition: opacity var(--motion-duration-short4) var(--motion-ease-standard), transform var(--motion-duration-short4) var(--motion-ease-emphasized-decelerate);
+}
+.sp-scope .sp-theme-check {
+  opacity: 0;
+  transform: scale(.7);
+}
+.sp-scope .sp-theme-choice:has(input:checked) .sp-theme-check {
+  opacity: 1;
+  transform: scale(1);
+}
+.sp-scope .sp-theme-choice[data-swatch="custom"] .sp-theme-pencil {
+  opacity: 1;
+  transform: scale(1);
+}
+.sp-scope .sp-theme-choice[data-swatch="custom"]:has(input:checked) .sp-theme-pencil {
+  opacity: 0;
+  transform: scale(.7);
+}
+.sp-scope .sp-theme-name {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-scope .sp-theme-choice:has(input:checked) .sp-theme-name {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+.sp-scope .sp-theme-choice[data-swatch="white"] { --swatch: #ffffff; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="crimson"] { --swatch: #ef4444; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="ocean"] { --swatch: #3b82f6; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="violet"] { --swatch: #9466ff; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="emerald"] { --swatch: #10b981; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="amber"] { --swatch: #f59e0b; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="rose"] { --swatch: #ec4899; --swatch-ink: #111111; }
+.sp-scope .sp-theme-choice[data-swatch="custom"] { --swatch: var(--custom-accent); --swatch-ink: var(--custom-accent-ink); }
+
+.sp-scope .sp-custom-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-frost);
+  cursor: pointer;
+}
+.sp-scope .sp-custom-color-copy { display: grid; gap: 2px; }
+.sp-scope .sp-custom-color-copy strong { color: var(--text-soft); font-size: 12px; font-weight: 600; }
+.sp-scope .sp-custom-color-copy small { color: var(--text-muted); font-size: 11px; }
+.sp-scope .sp-custom-color-input {
+  width: 42px;
+  height: 32px;
+  flex: 0 0 42px;
+  padding: 0;
+  border: 1px solid var(--line-frost);
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+.sp-scope .sp-custom-color-input::-webkit-color-swatch-wrapper { padding: 3px; }
+.sp-scope .sp-custom-color-input::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.sp-scope .sp-custom-color-input::-moz-color-swatch { border: 0; border-radius: 6px; }
+.sp-scope .sp-custom-color-input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 
 .sp-scope .sp-preference-list { margin-top: 18px; }
 .sp-scope .sp-preference-row {
@@ -357,12 +427,6 @@ html[data-resolved-appearance="light"] .sp-scope .sp-avatar {
 .sp-scope .sp-switch:checked { border-color: var(--accent); background: var(--accent); }
 .sp-scope .sp-switch:checked::before { transform: translateX(17px); background: var(--accent-ink); }
 .sp-scope .sp-switch:focus-visible { outline-offset: 4px; }
-
-/* The pale light track leaves a white knob with a faint edge; a soft
-   shadow keeps its position readable without changing the geometry. */
-html[data-resolved-appearance="light"] .sp-scope .sp-switch::before {
-  box-shadow: 0 1px 2px rgba(var(--frost-rgb), .28);
-}
 
 .sp-scope .sp-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
 .sp-scope .sp-field { display: grid; gap: 8px; min-width: 0; }
@@ -442,11 +506,10 @@ html[data-resolved-appearance="light"] .sp-scope .sp-switch::before {
   .sp-scope .sp-profile-hero > .sp-button { margin-left: 0; width: 100%; }
   .sp-scope .sp-profile-footer { align-items: flex-start; flex-direction: column; padding: 19px; }
   .sp-scope .sp-profile-footer .sp-button { width: 100%; }
-  .sp-scope .sp-appearance-options { grid-template-columns: 1fr; gap: 8px; }
-  .sp-scope .sp-theme-option { grid-template-columns: 64px minmax(0,1fr) auto; gap: 12px; padding: 9px; }
-  .sp-scope .sp-theme-preview { grid-column: auto; height: 48px; padding: 8px; gap: 4px; }
-  .sp-scope .sp-theme-preview i { height: 4px; }
-  .sp-scope .sp-theme-preview i:first-child { height: 6px; }
+  .sp-scope .sp-theme-grid { gap: 8px; }
+  .sp-scope .sp-theme-choice { gap: 8px; padding: 12px 4px 10px; }
+  .sp-scope .sp-theme-swatch { width: 40px; height: 40px; }
+  .sp-scope .sp-theme-name { font-size: 11px; }
   .sp-scope .sp-field-grid { grid-template-columns: 1fr; gap: 14px; }
   .sp-scope .sp-preference-row { gap: 14px; }
   .sp-scope .sp-form-actions { align-items: stretch; flex-direction: column; }

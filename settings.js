@@ -1,10 +1,22 @@
 // Settings & Profile preference persistence.
 // Preferences live only in this browser; no account or backend sync exists.
-// This module owns the Settings form, appearance application and the
+// This module owns the Settings form, the accent theme picker and the
 // prototype-only feedback messages used by the Profile placeholders.
 
 const STORAGE_KEY = "bastet.preferences.v1";
 const STORAGE_VERSION = 1;
+const DEFAULT_THEME = "white";
+const DEFAULT_CUSTOM_THEME = "#ff4d8d";
+const THEME_VALUES = [
+    "custom",
+    "white",
+    "crimson",
+    "ocean",
+    "violet",
+    "emerald",
+    "amber",
+    "rose"
+];
 
 const SWITCH_FIELDS = [
     "autoplay",
@@ -24,15 +36,20 @@ const SELECT_FIELDS = [
     "captionStyle"
 ];
 
-const APPEARANCE_VALUES = ["light", "dark", "system"];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const DARK_BACKGROUND = "#080909"; // Keep in sync with --bg in styles.css.
+const MIN_ACCENT_CONTRAST = 4.5;
 
 const settingsForm = document.querySelector("#sp-settings-form");
 const settingsFeedback = document.querySelector("#sp-feedback");
 const profileFeedback = document.querySelector("#sp-profile-feedback");
-const systemAppearanceMedia = window.matchMedia("(prefers-color-scheme: light)");
-const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+const customThemeInput = settingsForm?.elements.customTheme || null;
 
-let activeAppearance = null;
+function normalizeThemeColor(value) {
+    return typeof value === "string" && HEX_COLOR.test(value)
+        ? value.toLowerCase()
+        : null;
+}
 
 // Capture the markup defaults before any stored preference is applied.
 // Reset restores this snapshot, so the HTML stays the single source of truth.
@@ -42,7 +59,8 @@ function readFormPreferences() {
     }
 
     const preferences = {
-        appearance: settingsForm.elements.appearance?.value || "dark"
+        theme: settingsForm.elements.theme?.value || DEFAULT_THEME,
+        customTheme: normalizeThemeColor(customThemeInput?.value) || DEFAULT_CUSTOM_THEME
     };
 
     SWITCH_FIELDS.forEach(name => {
@@ -75,8 +93,14 @@ function sanitizePreferences(candidate) {
 
     const preferences = { ...defaultPreferences };
 
-    if (APPEARANCE_VALUES.includes(candidate.appearance)) {
-        preferences.appearance = candidate.appearance;
+    if (THEME_VALUES.includes(candidate.theme)) {
+        preferences.theme = candidate.theme;
+    }
+
+    const customTheme = normalizeThemeColor(candidate.customTheme);
+
+    if (customTheme) {
+        preferences.customTheme = customTheme;
     }
 
     SWITCH_FIELDS.forEach(name => {
@@ -137,12 +161,16 @@ function applyPreferencesToForm(preferences) {
         return;
     }
 
-    const appearanceInput = settingsForm.querySelector(
-        `input[name="appearance"][value="${preferences.appearance}"]`
+    const themeInput = settingsForm.querySelector(
+        `input[name="theme"][value="${preferences.theme}"]`
     );
 
-    if (appearanceInput) {
-        appearanceInput.checked = true;
+    if (themeInput) {
+        themeInput.checked = true;
+    }
+
+    if (customThemeInput && preferences.customTheme) {
+        customThemeInput.value = preferences.customTheme;
     }
 
     SWITCH_FIELDS.forEach(name => {
@@ -162,31 +190,112 @@ function applyPreferencesToForm(preferences) {
     });
 }
 
-function resolveAppearance(preference) {
-    if (preference === "system") {
-        return systemAppearanceMedia.matches ? "light" : "dark";
-    }
-
-    return preference === "light" ? "light" : "dark";
+function hexToRgb(hex) {
+    return {
+        r: parseInt(hex.slice(1, 3), 16),
+        g: parseInt(hex.slice(3, 5), 16),
+        b: parseInt(hex.slice(5, 7), 16)
+    };
 }
 
-// Mirror the resolved theme onto <html>. The CSS palette reads the
-// resolved value, while the raw preference stays available to modules.
-function applyAppearance(preference) {
-    const resolved = resolveAppearance(preference);
-    const root = document.documentElement;
+function toLinearChannel(channel) {
+    const value = channel / 255;
 
-    activeAppearance = preference;
-    root.dataset.appearance = preference;
-    root.dataset.resolvedAppearance = resolved;
+    return value <= 0.03928
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+}
 
-    if (themeColorMeta) {
-        themeColorMeta.content = resolved === "light" ? "#f3f1ec" : "#080909";
+function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+
+    return (
+        0.2126 * toLinearChannel(r) +
+        0.7152 * toLinearChannel(g) +
+        0.0722 * toLinearChannel(b)
+    );
+}
+
+function contrastRatio(first, second) {
+    const lighter = Math.max(relativeLuminance(first), relativeLuminance(second));
+    const darker = Math.min(relativeLuminance(first), relativeLuminance(second));
+
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+function mixColors(hex, targetHex, weight) {
+    const source = hexToRgb(hex);
+    const target = hexToRgb(targetHex);
+
+    const channels = ["r", "g", "b"].map(channel => {
+        const value = Math.round(
+            source[channel] + (target[channel] - source[channel]) * weight
+        );
+
+        return value.toString(16).padStart(2, "0");
+    });
+
+    return `#${channels.join("")}`;
+}
+
+// Very dark picks would vanish as a nav icon or progress fill on the dark
+// canvas, so lift them toward white until they stay visible.
+function ensureAccentVisibility(hex) {
+    let visible = hex;
+
+    for (let step = 0; step < 20 && contrastRatio(visible, DARK_BACKGROUND) < MIN_ACCENT_CONTRAST; step += 1) {
+        visible = mixColors(visible, "#ffffff", 0.08);
     }
 
-    root.dispatchEvent(new CustomEvent("bastet:appearancechange", {
-        detail: { preference, resolved }
-    }));
+    return visible;
+}
+
+// Pick the readable ink for any custom accent, then nudge the hover shade
+// away from the accent so the two states stay distinguishable.
+function deriveAccentTokens(hex) {
+    const darkInk = "#111111";
+    const lightInk = "#ffffff";
+    const darkRatio = contrastRatio(hex, darkInk);
+    const lightRatio = contrastRatio(hex, lightInk);
+
+    let ink = darkRatio >= lightRatio ? darkInk : lightInk;
+
+    // Mid-tone colors can miss 4.5:1 against both off-black and white;
+    // pure black or white is the guaranteed fallback.
+    if (Math.max(darkRatio, lightRatio) < MIN_ACCENT_CONTRAST) {
+        ink = contrastRatio(hex, "#000000") >= contrastRatio(hex, lightInk)
+            ? "#000000"
+            : lightInk;
+    }
+
+    const hover = ink === lightInk || relativeLuminance(hex) > 0.45
+        ? mixColors(hex, "#000000", 0.16)
+        : mixColors(hex, "#ffffff", 0.18);
+
+    return { ink, hover };
+}
+
+function applyCustomTheme(color) {
+    const normalized = normalizeThemeColor(color) || DEFAULT_CUSTOM_THEME;
+    const accent = ensureAccentVisibility(normalized);
+    const { ink, hover } = deriveAccentTokens(accent);
+    const root = document.documentElement;
+
+    root.style.setProperty("--custom-accent", accent);
+    root.style.setProperty("--custom-accent-ink", ink);
+    root.style.setProperty("--custom-accent-hover", hover);
+
+    if (customThemeInput && customThemeInput.value !== accent) {
+        customThemeInput.value = accent;
+    }
+
+    return accent;
+}
+
+function applyTheme(theme) {
+    const nextTheme = THEME_VALUES.includes(theme) ? theme : DEFAULT_THEME;
+
+    document.documentElement.dataset.theme = nextTheme;
 }
 
 function announce(feedbackElement, message) {
@@ -222,12 +331,9 @@ function savePreferences() {
         return;
     }
 
-    applyAppearance(preferences.appearance);
-
-    announce(
-        settingsFeedback,
-        "Preferences saved on this device."
-    );
+    applyCustomTheme(preferences.customTheme);
+    applyTheme(preferences.theme);
+    announce(settingsFeedback, "Preferences saved on this device.");
 }
 
 function resetPreferences() {
@@ -236,7 +342,8 @@ function resetPreferences() {
     }
 
     applyPreferencesToForm(defaultPreferences);
-    applyAppearance(defaultPreferences.appearance);
+    applyCustomTheme(defaultPreferences.customTheme);
+    applyTheme(defaultPreferences.theme);
     announce(
         settingsFeedback,
         "Defaults restored. Select Save changes to keep them."
@@ -258,9 +365,29 @@ if (settingsForm) {
         // A stale "saved" message would misrepresent the edited form.
         clearFeedback(settingsFeedback);
 
-        if (event.target.matches('input[name="appearance"]')) {
-            applyAppearance(event.target.value);
+        if (event.target.matches('input[name="theme"]')) {
+            applyTheme(event.target.value);
         }
+    });
+
+    settingsForm.addEventListener("input", event => {
+        if (!event.target.matches('input[name="customTheme"]')) {
+            return;
+        }
+
+        // Picking a custom color should immediately preview that accent.
+        clearFeedback(settingsFeedback);
+        applyCustomTheme(event.target.value);
+
+        const customThemeOption = settingsForm.querySelector(
+            'input[name="theme"][value="custom"]'
+        );
+
+        if (customThemeOption) {
+            customThemeOption.checked = true;
+        }
+
+        applyTheme("custom");
     });
 }
 
@@ -275,20 +402,13 @@ document.querySelectorAll("[data-demo-message]").forEach(button => {
     });
 });
 
-// Keep System in step with OS appearance changes while the page is open.
-systemAppearanceMedia.addEventListener("change", () => {
-    if (activeAppearance === "system") {
-        applyAppearance("system");
-    }
-});
-
 // Restore saved preferences on load. With no saved value, the markup
-// defaults stay in place and the default appearance is applied.
+// defaults stay in place; older appearance keys are ignored.
 const storedPreferences = readStoredPreferences();
+const initialPreferences = storedPreferences || defaultPreferences;
 
-if (storedPreferences) {
-    applyPreferencesToForm(storedPreferences);
-    applyAppearance(storedPreferences.appearance);
-} else if (defaultPreferences) {
-    applyAppearance(defaultPreferences.appearance);
+if (initialPreferences) {
+    applyPreferencesToForm(initialPreferences);
+    applyCustomTheme(initialPreferences.customTheme);
+    applyTheme(initialPreferences.theme);
 }
