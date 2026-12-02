@@ -1856,7 +1856,7 @@ if (searchClear) {
 }
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
-// mood/genre filters plus a weekly spotlight. Boots lazily on first
+// mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
 // visit so home loads cost nothing extra.
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
@@ -1890,6 +1890,7 @@ const DISCOVER_TV_GENRES = {
 let discoverBooted = false;
 let discoverType = "All";
 let discoverGenre = "All";
+let discoverLanguage = "All";
 let discoverRequestId = 0;
 let discoverGenreNames = null;
 
@@ -2005,7 +2006,10 @@ async function loadDiscoverCatalog() {
     const discoverEndpoint = (mediaType, genreId) => tmdb(`/discover/${mediaType}`, {
         ...baseParams,
         sort_by: "popularity.desc",
-        ...(genreId ? { with_genres: genreId } : {})
+        ...(genreId ? { with_genres: genreId } : {}),
+        ...(discoverLanguage !== "All"
+            ? { with_original_language: discoverLanguage }
+            : {})
     }).then(data => (data.results || []).map(media => ({ ...media, media_type: mediaType === "movie" ? "movie" : "tv" })));
 
     try {
@@ -2015,7 +2019,7 @@ async function loadDiscoverCatalog() {
             items = await discoverEndpoint("movie", DISCOVER_MOVIE_GENRES[discoverGenre]);
         } else if (discoverType === "TV Show") {
             items = await discoverEndpoint("tv", DISCOVER_TV_GENRES[discoverGenre]);
-        } else if (discoverGenre === "All") {
+        } else if (discoverGenre === "All" && discoverLanguage === "All") {
             const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
             items = (data.results || []).filter(media =>
                 ["movie", "tv"].includes(media.media_type)
@@ -2203,6 +2207,108 @@ function setDiscoverGenre(genre) {
     }
 }
 
+function syncLanguageDropdown(language) {
+    const radios = discoverRoot.querySelectorAll(
+        '#language-dropdown-list input[type="radio"]'
+    );
+    const match = [...radios].find(radio => radio.value === language);
+
+    if (!match) {
+        return;
+    }
+
+    radios.forEach(radio => {
+        radio.checked = radio === match;
+    });
+
+    const label = discoverRoot.querySelector("#language-dropdown-label");
+
+    if (label) {
+        label.textContent = match.dataset.label || match.value;
+    }
+}
+
+function setDiscoverLanguage(language) {
+    discoverLanguage = language;
+
+    syncLanguageDropdown(language);
+    loadDiscoverCatalog();
+
+    if (language !== "All") {
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        discoverRoot.querySelector("#catalog-heading")?.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "start"
+        });
+    }
+}
+
+function setupDiscoverDropdown(container, button, list, onChange) {
+    if (!container || !button || !list) {
+        return;
+    }
+
+    let closeTimer = 0;
+
+    const setOpen = open => {
+        window.clearTimeout(closeTimer);
+
+        if (open) {
+            container.classList.remove("is-closing");
+            list.hidden = false;
+            button.setAttribute("aria-expanded", "true");
+            container.classList.add("open");
+            return;
+        }
+
+        button.setAttribute("aria-expanded", "false");
+        container.classList.remove("open");
+
+        if (list.hidden) {
+            return;
+        }
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            container.classList.remove("is-closing");
+            list.hidden = true;
+            return;
+        }
+
+        container.classList.add("is-closing");
+        closeTimer = window.setTimeout(() => {
+            container.classList.remove("is-closing");
+            list.hidden = true;
+        }, 170);
+    };
+
+    button.addEventListener("click", () => {
+        setOpen(list.hidden);
+    });
+
+    list.addEventListener("change", event => {
+        if (!(event.target instanceof HTMLInputElement)) {
+            return;
+        }
+
+        onChange(event.target.value);
+        setOpen(false);
+        button.focus();
+    });
+
+    container.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            setOpen(false);
+            button.focus();
+        }
+    });
+
+    document.addEventListener("pointerdown", event => {
+        if (!list.hidden && !container.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+}
+
 function initDiscoverView() {
     if (discoverBooted || !discoverRoot || !discoverGrid) {
         return;
@@ -2224,74 +2330,25 @@ function initDiscoverView() {
         });
     });
 
-    const genreDropdown = discoverRoot.querySelector("[data-genre-dropdown]");
-    const genreButton = discoverRoot.querySelector("#genre-dropdown-button");
-    const genreList = discoverRoot.querySelector("#genre-dropdown-list");
-    let genreCloseTimer = 0;
-
-    const setGenreDropdownOpen = open => {
-        if (!genreButton || !genreList) {
-            return;
-        }
-
-        window.clearTimeout(genreCloseTimer);
-
-        if (open) {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = false;
-            genreButton.setAttribute("aria-expanded", "true");
-            genreDropdown?.classList.add("open");
-            return;
-        }
-
-        genreButton.setAttribute("aria-expanded", "false");
-        genreDropdown?.classList.remove("open");
-
-        if (genreList.hidden) {
-            return;
-        }
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = true;
-            return;
-        }
-
-        // Let the M3 exit curve finish before display:none.
-        genreDropdown?.classList.add("is-closing");
-        genreCloseTimer = window.setTimeout(() => {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = true;
-        }, 170);
-    };
-
-    genreButton?.addEventListener("click", () => {
-        setGenreDropdownOpen(genreList.hidden);
-    });
-
-    genreList?.addEventListener("change", event => {
-        setDiscoverGenre(event.target.value);
-        setGenreDropdownOpen(false);
-        genreButton?.focus();
-    });
-
-    genreDropdown?.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            setGenreDropdownOpen(false);
-            genreButton?.focus();
-        }
-    });
-
-    document.addEventListener("pointerdown", event => {
-        if (genreList && !genreList.hidden && !genreDropdown?.contains(event.target)) {
-            setGenreDropdownOpen(false);
-        }
-    });
+    setupDiscoverDropdown(
+        discoverRoot.querySelector("[data-genre-dropdown]"),
+        discoverRoot.querySelector("#genre-dropdown-button"),
+        discoverRoot.querySelector("#genre-dropdown-list"),
+        setDiscoverGenre
+    );
+    setupDiscoverDropdown(
+        discoverRoot.querySelector("[data-language-dropdown]"),
+        discoverRoot.querySelector("#language-dropdown-button"),
+        discoverRoot.querySelector("#language-dropdown-list"),
+        setDiscoverLanguage
+    );
 
     syncGenreDropdown(discoverGenre);
+    syncLanguageDropdown(discoverLanguage);
 
     discoverRoot.querySelector("#reset-filters")?.addEventListener("click", () => {
         discoverType = "All";
+        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -2299,11 +2356,13 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
+        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("All");
     });
 
     discoverRoot.querySelector("#spotlight-browse")?.addEventListener("click", () => {
         discoverType = "All";
+        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -2311,6 +2370,7 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
+        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("Sci-Fi");
     });
 
