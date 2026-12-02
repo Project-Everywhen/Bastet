@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=favorite,home,history,search,settings,calendar_month,add_circle,chevron_left,chevron_right,account_circle,close,tune,verified_user,devices,edit,arrow_forward,workspace_premium,help,logout,palette,play_circle,translate,shield,notifications,info,check,explore,arrow_drop_down,star&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
   <link rel="stylesheet" href="styles.css?v=2.7">
+  <link rel="stylesheet" href="library.css?v=1.0">
   <link rel="stylesheet" href="settings.css?v=2.9">
   <link rel="stylesheet" href="discover.css?v=2.7">
   <script type="module" src="app.js"></script>
@@ -92,9 +93,9 @@
                     <button class="primary-button" id="hero-more-info" type="button">
                         More Info
                     </button>
-                    <button class="quiet-button" type="button">
-                        <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>
-                        Watchlist
+                    <button class="quiet-button" id="hero-watchlist-button" type="button" aria-pressed="false">
+                        <span class="material-symbols-rounded" aria-hidden="true">favorite</span>
+                        <span class="hero-watchlist-label">Watchlist</span>
                     </button>
                 </div>
             </div>
@@ -296,10 +297,36 @@
 
     <section id="library" class="page-view" hidden>
         <header class="page-header">
-            <p class="page-eyebrow">YOUR COLLECTION</p>
             <h2>My Library</h2>
-            <p>Your saved titles will appear here.</p>
         </header>
+        <div class="library-content">
+            <div class="library-toolbar">
+                <div class="library-tabs" role="group" aria-label="Library collections">
+                    <button class="library-tab is-active" type="button" data-library-collection="watchlist" aria-pressed="true">
+                        Watchlist <span class="library-count" id="library-watchlist-count">0</span>
+                    </button>
+                    <button class="library-tab" type="button" data-library-collection="history" aria-pressed="false">
+                        History <span class="library-count" id="library-history-count">0</span>
+                    </button>
+                </div>
+                <button class="library-clear-history" id="library-clear-history" type="button" hidden>
+                    <span class="material-symbols-rounded" aria-hidden="true">history</span>
+                    Clear history
+                </button>
+            </div>
+            <div class="library-grid" id="library-grid" aria-live="polite"></div>
+            <div class="library-empty" id="library-empty-watchlist" role="status" hidden>
+                <span class="material-symbols-rounded library-empty-icon" aria-hidden="true">favorite</span>
+                <h3>Nothing saved yet</h3>
+                <p>Save a movie or series with the heart button and it will be waiting here.</p>
+                <a class="library-empty-link" href="#search">Explore titles</a>
+            </div>
+            <div class="library-empty" id="library-empty-history" role="status" hidden>
+                <span class="material-symbols-rounded library-empty-icon" aria-hidden="true">history</span>
+                <h3>No viewing history</h3>
+                <p>Your recent viewing activity will appear here when playback history is available.</p>
+            </div>
+        </div>
     </section>
 
     <section id="settings" class="page-view" hidden>
@@ -623,6 +650,7 @@
             <p class="sp-feedback" id="sp-profile-feedback" role="status" aria-live="polite" hidden></p>
         </div>
     </section>
+    <p class="library-feedback" id="library-feedback" role="status" aria-live="polite" hidden></p>
     </main>
 </body>
 </html>

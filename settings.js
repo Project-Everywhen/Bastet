@@ -3,8 +3,12 @@
 // This module owns the Settings form, the accent theme picker and the
 // prototype-only feedback messages used by the Profile placeholders.
 
-const STORAGE_KEY = "bastet.preferences.v1";
-const STORAGE_VERSION = 1;
+import {
+    getPreferences,
+    setPreferences,
+    STORAGE_CHANGE_EVENT
+} from "./storage.js";
+
 const DEFAULT_THEME = "white";
 const DEFAULT_CUSTOM_THEME = "#ff4d8d";
 const THEME_VALUES = [
@@ -182,41 +186,12 @@ function sanitizePreferences(candidate) {
 }
 
 function readStoredPreferences() {
-    try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-
-        if (!raw) {
-            return null;
-        }
-
-        const parsed = JSON.parse(raw);
-
-        if (!parsed || parsed.version !== STORAGE_VERSION) {
-            return null;
-        }
-
-        return sanitizePreferences(parsed.preferences);
-    } catch (error) {
-        console.warn("Bastet preferences could not be read:", error);
-        return null;
-    }
+    return sanitizePreferences(getPreferences());
 }
 
 function storePreferences(preferences) {
-    try {
-        window.localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-                version: STORAGE_VERSION,
-                preferences
-            })
-        );
-
-        return true;
-    } catch (error) {
-        console.error("Bastet preferences could not be saved:", error);
-        return false;
-    }
+    const result = setPreferences(preferences);
+    return result.ok && result.persisted;
 }
 
 function applyPreferencesToForm(preferences) {
@@ -845,3 +820,20 @@ if (initialPreferences) {
     applyCustomTheme(initialPreferences.customTheme);
     applyTheme(initialPreferences.theme);
 }
+
+window.addEventListener(STORAGE_CHANGE_EVENT, event => {
+    if (event.detail?.collection !== "preferences" || event.detail.source !== "storage") {
+        return;
+    }
+
+    const preferences = sanitizePreferences(event.detail.items) || defaultPreferences;
+
+    if (!preferences) {
+        return;
+    }
+
+    applyPreferencesToForm(preferences);
+    applyCustomTheme(preferences.customTheme);
+    applyTheme(preferences.theme);
+    clearFeedback(settingsFeedback);
+});
