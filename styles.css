@@ -526,6 +526,7 @@ button {
     /* TMDB Integration */
     position: relative;
     overflow: hidden;
+    overflow-anchor: none;
 
     /* Readability gradient kept light so the artwork stays vivid. */
     background-image:
