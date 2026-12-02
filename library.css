@@ -266,6 +266,10 @@
   font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20;
 }
 
+.page-content #hero-watchlist-button[aria-pressed="true"] .material-symbols-rounded {
+  color: var(--active-icon-accent);
+}
+
 /* Material Symbols' heart glyph sits high within its line box. */
 .page-content .media-save-button .material-symbols-rounded {
   transform: translateY(2px);
