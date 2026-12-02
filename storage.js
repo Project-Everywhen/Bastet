@@ -2,7 +2,8 @@ const STORAGE_VERSION = 1;
 
 export const STORAGE_KEYS = Object.freeze({
     watchlist: "bastet.watchlist.v1",
-    history: "bastet.history.v1"
+    history: "bastet.history.v1",
+    preferences: "bastet.preferences.v1"
 });
 
 export const STORAGE_CHANGE_EVENT = "bastet:storage-change";
@@ -17,12 +18,14 @@ const malformedWarnings = {
 
 const memoryState = {
     watchlist: [],
-    history: []
+    history: [],
+    preferences: null
 };
 
 const memoryOnly = {
     watchlist: false,
-    history: false
+    history: false,
+    preferences: false
 };
 
 function copyRecords(records) {
@@ -179,7 +182,7 @@ function warnStorageUnavailable(error) {
     }
 
     storageWarningShown = true;
-    console.warn("Bastet library storage is unavailable; changes are kept for this tab session.", error);
+    console.warn("Bastet browser storage is unavailable; changes are kept for this tab session.", error);
 }
 
 function readCollection(collection) {
@@ -232,10 +235,14 @@ function readCollection(collection) {
 }
 
 function emitChange(collection, records, persisted, source = "local") {
+    const items = collection === "preferences"
+        ? (records ? JSON.parse(JSON.stringify(records)) : null)
+        : copyRecords(records);
+
     window.dispatchEvent(new CustomEvent(STORAGE_CHANGE_EVENT, {
         detail: {
             collection,
-            items: copyRecords(records),
+            items,
             persisted,
             source
         }
@@ -370,6 +377,89 @@ export function configureHistoryLimit(limit) {
     return true;
 }
 
+export function getPreferences() {
+    if (memoryOnly.preferences) {
+        return memoryState.preferences
+            ? JSON.parse(JSON.stringify(memoryState.preferences))
+            : null;
+    }
+
+    let raw;
+
+    try {
+        raw = window.localStorage.getItem(STORAGE_KEYS.preferences);
+    } catch (error) {
+        memoryOnly.preferences = true;
+        warnStorageUnavailable(error);
+        return memoryState.preferences
+            ? JSON.parse(JSON.stringify(memoryState.preferences))
+            : null;
+    }
+
+    if (!raw) {
+        memoryState.preferences = null;
+        return null;
+    }
+
+    let parsed;
+
+    try {
+        parsed = JSON.parse(raw);
+    } catch (error) {
+        console.warn("Bastet ignored malformed preferences storage data.", error);
+        memoryState.preferences = null;
+        return null;
+    }
+
+    if (
+        !parsed ||
+        parsed.version !== STORAGE_VERSION ||
+        !parsed.preferences ||
+        typeof parsed.preferences !== "object" ||
+        Array.isArray(parsed.preferences)
+    ) {
+        memoryState.preferences = null;
+        return null;
+    }
+
+    memoryState.preferences = JSON.parse(JSON.stringify(parsed.preferences));
+    return JSON.parse(JSON.stringify(parsed.preferences));
+}
+
+export function setPreferences(preferences) {
+    if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+        return { ok: false, persisted: false, preferences: getPreferences() };
+    }
+
+    const nextPreferences = JSON.parse(JSON.stringify(preferences));
+    memoryState.preferences = JSON.parse(JSON.stringify(nextPreferences));
+
+    let persisted = false;
+
+    try {
+        window.localStorage.setItem(
+            STORAGE_KEYS.preferences,
+            JSON.stringify({
+                version: STORAGE_VERSION,
+                preferences: nextPreferences
+            })
+        );
+        memoryOnly.preferences = false;
+        persisted = true;
+    } catch (error) {
+        memoryOnly.preferences = true;
+        warnStorageUnavailable(error);
+    }
+
+    emitChange("preferences", nextPreferences, persisted);
+
+    return {
+        ok: true,
+        persisted,
+        preferences: JSON.parse(JSON.stringify(nextPreferences))
+    };
+}
+
 function handleStorageEvent(event) {
     const changedCollections = event.key === null
         ? Object.keys(STORAGE_KEYS)
@@ -382,6 +472,18 @@ function handleStorageEvent(event) {
 
         if (event.key === null) {
             memoryState[collection] = [];
+        }
+
+        if (collection === "preferences") {
+            memoryState.preferences = null;
+            const preferences = getPreferences();
+            emitChange(
+                "preferences",
+                preferences,
+                !memoryOnly.preferences,
+                "storage"
+            );
+            continue;
         }
 
         const records = readCollection(collection);

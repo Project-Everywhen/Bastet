@@ -6,6 +6,15 @@ import {
     FEATURED_MOVIES,
     CONTINUE_WATCHING
 } from "./config.js";
+import {
+    addToWatchlist,
+    clearHistory,
+    getHistory,
+    getWatchlist,
+    isInWatchlist,
+    removeFromWatchlist,
+    STORAGE_CHANGE_EVENT
+} from "./storage.js";
 
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p/";
@@ -176,10 +185,17 @@ async function loadFeaturedMovie(index) {
     const movie = await getFeaturedDetails(index);
 
     currentFeaturedRef = {
-        id: featuredConfig.id,
-        mediaType: featuredConfig.mediaType || "movie"
+        id: movie.id || featuredConfig.id,
+        mediaType: featuredConfig.mediaType || "movie",
+        title: movie.title || movie.name || "Untitled",
+        posterPath: movie.poster_path,
+        backdropPath: movie.backdrop_path,
+        releaseDate: movie.release_date || movie.first_air_date || "",
+        voteAverage: movie.vote_average,
+        overview: movie.overview
     };
 
+    syncWatchlistControls();
     renderFeaturedMovie(movie, featuredConfig);
     warmFeaturedNeighbors(index);
 }
@@ -200,6 +216,349 @@ function createStarIcon(extraClass = "") {
     return icon;
 }
 
+function toStoredMedia(media) {
+    return {
+        id: media?.id,
+        mediaType: media?.mediaType || media?.media_type || media?.type,
+        title: media?.title || media?.name,
+        posterPath: media?.posterPath || media?.poster_path,
+        backdropPath: media?.backdropPath || media?.backdrop_path,
+        releaseDate: media?.releaseDate || media?.release_date || media?.first_air_date,
+        voteAverage: media?.voteAverage ?? media?.vote_average,
+        overview: media?.overview
+    };
+}
+
+function createWatchlistButton(media) {
+    const storedMedia = toStoredMedia(media);
+
+    if (!storedMedia.id || !["movie", "tv"].includes(storedMedia.mediaType)) {
+        return null;
+    }
+
+    const button = document.createElement("button");
+    const icon = document.createElement("span");
+
+    button.type = "button";
+    button.className = "media-save-button";
+    button.dataset.watchlistKey = `${storedMedia.mediaType}:${storedMedia.id}`;
+    button.dataset.title = storedMedia.title || "title";
+    const saved = isInWatchlist(storedMedia);
+    button.setAttribute("aria-pressed", String(saved));
+
+    icon.className = "material-symbols-rounded";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "favorite";
+    button.append(icon);
+    updateWatchlistButton(button, saved, storedMedia.title);
+
+    button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const fromLibrary = Boolean(event.currentTarget.closest("#library-grid"));
+        const wasSaved = isInWatchlist(storedMedia);
+        const result = wasSaved
+            ? removeFromWatchlist(storedMedia)
+            : addToWatchlist(storedMedia);
+
+        if (!result.ok) {
+            announceLibraryStatus("This title could not be updated in your watchlist.");
+            return;
+        }
+
+        const action = wasSaved ? "Removed from" : "Added to";
+        announceLibraryStatus(result.persisted
+            ? `${storedMedia.title} ${action.toLowerCase()} your watchlist.`
+            : `${storedMedia.title} is updated for this tab only; browser storage is unavailable.`);
+        syncWatchlistControls();
+
+        if (wasSaved && fromLibrary) {
+            const nextControl = document.querySelector(
+                "#library-grid .media-save-button, [data-library-collection='watchlist']"
+            );
+            nextControl?.focus();
+        }
+    });
+
+    return button;
+}
+
+function updateWatchlistButton(button, saved, title) {
+    const action = saved ? "Remove from" : "Add to";
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute("aria-label", `${action} watchlist: ${title || "title"}`);
+    button.title = `${action} watchlist`;
+}
+
+function syncWatchlistControls() {
+    const savedKeys = new Set(
+        getWatchlist().map(item => `${item.mediaType}:${item.id}`)
+    );
+
+    document.querySelectorAll(".media-save-button").forEach(button => {
+        updateWatchlistButton(
+            button,
+            savedKeys.has(button.dataset.watchlistKey),
+            button.dataset.title
+        );
+    });
+
+    const heroButton = document.querySelector("#hero-watchlist-button");
+
+    if (heroButton && currentFeaturedRef) {
+        const saved = savedKeys.has(
+            `${currentFeaturedRef.mediaType}:${currentFeaturedRef.id}`
+        );
+        const label = heroButton.querySelector(".hero-watchlist-label");
+
+        heroButton.setAttribute("aria-pressed", String(saved));
+        heroButton.setAttribute(
+            "aria-label",
+            `${saved ? "Remove" : "Add"} ${currentFeaturedRef.title} ${saved ? "from" : "to"} watchlist`
+        );
+
+        if (label) {
+            label.textContent = saved ? "In Watchlist" : "Watchlist";
+        }
+    }
+}
+
+let activeLibraryCollection = "watchlist";
+let libraryStatusTimer = 0;
+
+function finishLibraryStatusExit(event) {
+    const status = event.currentTarget;
+
+    if (event.target !== status || !status.classList.contains("is-exiting")) {
+        return;
+    }
+
+    status.hidden = true;
+    status.classList.remove("is-exiting");
+}
+
+function announceLibraryStatus(message) {
+    const status = document.querySelector("#library-feedback");
+
+    if (!status) {
+        return;
+    }
+
+    window.clearTimeout(libraryStatusTimer);
+    status.classList.remove("is-exiting");
+    status.hidden = true;
+    void status.offsetWidth;
+    status.textContent = message;
+    status.hidden = false;
+    libraryStatusTimer = window.setTimeout(() => {
+        status.classList.add("is-exiting");
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            status.hidden = true;
+            status.classList.remove("is-exiting");
+        }
+    }, 4000);
+}
+
+function renderLibrary() {
+    const grid = document.querySelector("#library-grid");
+
+    if (!grid) {
+        return;
+    }
+
+    const watchlist = getWatchlist();
+    const history = getHistory();
+    const records = activeLibraryCollection === "history" ? history : watchlist;
+    syncLibraryCards(records, activeLibraryCollection);
+    updateLibrarySummary(watchlist, history);
+}
+
+function createLibraryCard(record, collection) {
+    const card = createMediaCard({
+        id: record.id,
+        media_type: record.mediaType,
+        title: record.title,
+        poster_path: record.posterPath,
+        backdrop_path: record.backdropPath,
+        release_date: record.releaseDate,
+        vote_average: record.voteAverage,
+        overview: record.overview
+    });
+
+    card.dataset.libraryKey = `${record.mediaType}:${record.id}`;
+
+    if (collection === "history" && record.viewedAt) {
+        const details = card.querySelector(".media-card-details");
+        const viewedDate = new Date(record.viewedAt);
+
+        if (details && Number.isFinite(viewedDate.getTime())) {
+            const date = document.createElement("small");
+            date.className = "library-viewed-date";
+            date.textContent = `Viewed ${viewedDate.toLocaleDateString()}`;
+            details.append(date);
+        }
+    }
+
+    fitCardTitle(card);
+    return card;
+}
+
+function syncLibraryCards(records, collection) {
+    const grid = document.querySelector("#library-grid");
+
+    if (!grid) {
+        return;
+    }
+
+    const recordsByKey = new Map(
+        records.map(record => [`${record.mediaType}:${record.id}`, record])
+    );
+    const existingCards = new Map(
+        [...grid.children]
+            .filter(card => card.dataset.libraryKey)
+            .map(card => [card.dataset.libraryKey, card])
+    );
+
+    existingCards.forEach((card, key) => {
+        if (!recordsByKey.has(key)) {
+            card.remove();
+            existingCards.delete(key);
+        }
+    });
+
+    records.forEach((record, index) => {
+        const key = `${record.mediaType}:${record.id}`;
+        let card = existingCards.get(key);
+
+        if (!card) {
+            card = createLibraryCard(record, collection);
+            existingCards.set(key, card);
+        }
+
+        const cardAtIndex = grid.children[index] || null;
+
+        if (cardAtIndex !== card) {
+            grid.insertBefore(card, cardAtIndex);
+        }
+    });
+}
+
+function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()) {
+    const watchlistCount = document.querySelector("#library-watchlist-count");
+    const historyCount = document.querySelector("#library-history-count");
+    const clearHistoryButton = document.querySelector("#library-clear-history");
+    const activeCount = activeLibraryCollection === "history"
+        ? history.length
+        : watchlist.length;
+    const grid = document.querySelector("#library-grid");
+
+    if (watchlistCount) {
+        watchlistCount.textContent = String(watchlist.length);
+    }
+
+    if (historyCount) {
+        historyCount.textContent = String(history.length);
+    }
+
+    document.querySelectorAll("[data-library-collection]").forEach(button => {
+        const selected = button.dataset.libraryCollection === activeLibraryCollection;
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+
+    if (clearHistoryButton) {
+        clearHistoryButton.hidden =
+            activeLibraryCollection !== "history" || history.length === 0;
+        clearHistoryButton.disabled = history.length === 0;
+    }
+
+    if (grid) {
+        grid.hidden = activeCount === 0;
+    }
+
+    document.querySelector("#library-empty-watchlist").hidden =
+        activeLibraryCollection !== "watchlist" || watchlist.length > 0;
+    document.querySelector("#library-empty-history").hidden =
+        activeLibraryCollection !== "history" || history.length > 0;
+}
+
+function bindLibraryControls() {
+    const libraryFeedback = document.querySelector("#library-feedback");
+    libraryFeedback?.addEventListener("animationend", finishLibraryStatusExit);
+    libraryFeedback?.addEventListener("animationcancel", finishLibraryStatusExit);
+
+    document.querySelectorAll("[data-library-collection]").forEach(button => {
+        button.addEventListener("click", () => {
+            activeLibraryCollection = button.dataset.libraryCollection;
+            renderLibrary();
+        });
+    });
+
+    document.querySelector("#library-clear-history")?.addEventListener("click", () => {
+        const result = clearHistory();
+
+        if (!result.ok) {
+            announceLibraryStatus("Viewing history could not be cleared.");
+            return;
+        }
+
+        announceLibraryStatus(result.persisted
+            ? "Viewing history cleared."
+            : "Viewing history cleared for this tab only; browser storage is unavailable.");
+        document.querySelector("[data-library-collection='history']")?.focus();
+    });
+
+    document.querySelector("#hero-watchlist-button")?.addEventListener("click", () => {
+        if (!currentFeaturedRef) {
+            announceLibraryStatus("The featured title is still loading.");
+            return;
+        }
+
+        const storedMedia = toStoredMedia(currentFeaturedRef);
+        const wasSaved = isInWatchlist(storedMedia);
+        const result = wasSaved
+            ? removeFromWatchlist(storedMedia)
+            : addToWatchlist(storedMedia);
+
+        if (!result.ok) {
+            announceLibraryStatus("This title could not be updated in your watchlist.");
+            return;
+        }
+
+        const action = wasSaved ? "Removed from" : "Added to";
+        announceLibraryStatus(result.persisted
+            ? `${currentFeaturedRef.title} ${action.toLowerCase()} your watchlist.`
+            : `${currentFeaturedRef.title} is updated for this tab only; browser storage is unavailable.`);
+        syncWatchlistControls();
+    });
+
+    window.addEventListener(STORAGE_CHANGE_EVENT, event => {
+        const collection = event.detail?.collection;
+
+        if (!["watchlist", "history"].includes(collection)) {
+            return;
+        }
+
+        if (collection === "watchlist") {
+            syncWatchlistControls();
+        }
+
+        const watchlist = getWatchlist();
+        const history = getHistory();
+        updateLibrarySummary(watchlist, history);
+
+        if (!document.querySelector("#library").hidden &&
+            activeLibraryCollection === collection) {
+            syncLibraryCards(collection === "history" ? history : watchlist, collection);
+        }
+    });
+
+    renderLibrary();
+    syncWatchlistControls();
+}
+
 function createMediaCard(media, options = {}) {
     const {
         progress,
@@ -212,7 +571,7 @@ function createMediaCard(media, options = {}) {
     const isUpcoming = Boolean(upcoming);
 
     const title = media.title || media.name || "Untitled";
-    const releaseDate = media.release_date || media.first_air_date || "";
+    const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
 
     const card = document.createElement("article");
     card.className = `media-card ${
@@ -223,8 +582,8 @@ function createMediaCard(media, options = {}) {
     artwork.className = "media-art";
 
     const posterPath = isContinue || isUpcoming
-        ? bannerPath || media.backdrop_path || media.poster_path
-        : media.poster_path || media.backdrop_path;
+        ? bannerPath || media.backdrop_path || media.backdropPath || media.poster_path || media.posterPath
+        : media.poster_path || media.posterPath || media.backdrop_path || media.backdropPath;
 
     if (posterPath) {
         const image = document.createElement("img");
@@ -380,10 +739,16 @@ function createMediaCard(media, options = {}) {
     metadata.append(
         `${year} · `,
         createStarIcon(),
-        ` ${Number(media.vote_average || 0).toFixed(1)}`
+        ` ${Number(media.vote_average ?? media.voteAverage ?? 0).toFixed(1)}`
     );
 
     details.append(heading, metadata);
+    const watchlistButton = createWatchlistButton(media);
+
+    if (watchlistButton) {
+        artwork.append(watchlistButton);
+    }
+
     card.append(artwork, details);
 
     return card;
@@ -1667,6 +2032,10 @@ function navigateToCurrentView() {
         queueMicrotask(() => initDiscoverView());
     }
 
+    if (activeRoute === "library") {
+        queueMicrotask(renderLibrary);
+    }
+
     // Update the active navigation link for accessibility.
     const navigationLinks = document.querySelectorAll(
         ".nav-icons a[href^='#'], .nav-icons-bottom a[href^='#']"
@@ -1735,6 +2104,7 @@ window.addEventListener("scroll", () => {
 
 window.addEventListener("hashchange", navigateToCurrentView);
 
+bindLibraryControls();
 navigateToCurrentView();
 
 // Live TMDB search for the #search view, reusing the shelf cards.
