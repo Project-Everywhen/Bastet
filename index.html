@@ -192,9 +192,7 @@
 
     <section id="search" class="page-view" hidden>
         <header class="page-header">
-            <p class="page-eyebrow">FIND SOMETHING TO WATCH</p>
             <h2>Search</h2>
-            <p>Search movies and television series.</p>
         </header>
         <div class="search-bar" role="search">
             <span class="material-symbols-rounded" aria-hidden="true">search</span>
@@ -215,7 +213,6 @@
                 <span class="material-symbols-rounded" aria-hidden="true">close</span>
             </button>
         </div>
-        <p id="search-status" class="search-status" role="status" aria-live="polite">Type above to search TMDB.</p>
         <div id="search-results" class="search-grid"></div>
         <div id="discover-browse" class="discover-prototype">
             <section class="spotlight-section" aria-labelledby="spotlight-title">
@@ -235,7 +232,7 @@
 
             <section class="catalog-section" aria-labelledby="catalog-heading">
                 <div class="section-heading catalog-top">
-                    <div><h2 id="catalog-heading">Find your next watch</h2><p class="section-subtitle">A hand-picked universe of films and series.</p></div>
+                    <div><h2 id="catalog-heading">Discover</h2><p class="section-subtitle">Sort through movies and series</p></div>
                     <div class="catalog-count"><span id="result-count" role="status">Loading…</span></div>
                 </div>
                 <div class="filter-bar" aria-label="Title filters">
@@ -244,29 +241,53 @@
                         <button type="button" class="type-tab" data-type="Movie" aria-pressed="false">Movies</button>
                         <button type="button" class="type-tab" data-type="TV Show" aria-pressed="false">TV shows</button>
                     </div>
-                    <div class="genre-dropdown" data-genre-dropdown>
-                        <span class="sr-only" id="genre-dropdown-caption">Choose genre</span>
-                        <button type="button" class="genre-dropdown-button" id="genre-dropdown-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="genre-dropdown-caption genre-dropdown-label">
-                            <span class="genre-dropdown-label" id="genre-dropdown-label">All genres</span>
-                            <span class="material-symbols-rounded genre-dropdown-chevron" aria-hidden="true">arrow_drop_down</span>
-                        </button>
-                        <div class="genre-dropdown-list" id="genre-dropdown-list" role="radiogroup" aria-label="Choose genre" hidden>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="All" data-label="All genres" checked><span>All genres</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Action" data-label="Action"><span>Action</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Adventure" data-label="Adventure"><span>Adventure</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Animation" data-label="Animation"><span>Animation</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Comedy" data-label="Comedy"><span>Comedy</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Drama" data-label="Drama"><span>Drama</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Fantasy" data-label="Fantasy"><span>Fantasy</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Mystery" data-label="Mystery"><span>Mystery</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Sci-Fi" data-label="Sci-Fi"><span>Sci-Fi</span></label>
-                            <label class="genre-option"><input type="radio" name="genre-pick" value="Thriller" data-label="Thriller"><span>Thriller</span></label>
+                    <div class="filter-dropdowns">
+                        <div class="filter-dropdown" data-language-dropdown>
+                            <span class="sr-only" id="language-dropdown-caption">Choose language</span>
+                            <button type="button" class="filter-dropdown-button" id="language-dropdown-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="language-dropdown-caption language-dropdown-label">
+                                <span class="filter-dropdown-label" id="language-dropdown-label">All languages</span>
+                                <span class="material-symbols-rounded filter-dropdown-chevron" aria-hidden="true">arrow_drop_down</span>
+                            </button>
+                            <div class="filter-dropdown-list" id="language-dropdown-list" role="radiogroup" aria-label="Choose language" hidden>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="All" data-label="All languages" checked><span>All languages</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="en" data-label="English"><span>English</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="es" data-label="Spanish"><span>Spanish</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="fr" data-label="French"><span>French</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="de" data-label="German"><span>German</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="hi" data-label="Hindi"><span>Hindi</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="ml" data-label="Malayalam"><span>Malayalam</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="ja" data-label="Japanese"><span>Japanese</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="ko" data-label="Korean"><span>Korean</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="zh" data-label="Chinese"><span>Chinese</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="it" data-label="Italian"><span>Italian</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="pt" data-label="Portuguese"><span>Portuguese</span></label>
+                                <label class="filter-option"><input type="radio" name="language-pick" value="ar" data-label="Arabic"><span>Arabic</span></label>
+                            </div>
+                        </div>
+                        <div class="filter-dropdown" data-genre-dropdown>
+                            <span class="sr-only" id="genre-dropdown-caption">Choose genre</span>
+                            <button type="button" class="filter-dropdown-button" id="genre-dropdown-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="genre-dropdown-caption genre-dropdown-label">
+                                <span class="filter-dropdown-label" id="genre-dropdown-label">All genres</span>
+                                <span class="material-symbols-rounded filter-dropdown-chevron" aria-hidden="true">arrow_drop_down</span>
+                            </button>
+                            <div class="filter-dropdown-list" id="genre-dropdown-list" role="radiogroup" aria-label="Choose genre" hidden>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="All" data-label="All genres" checked><span>All genres</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Action" data-label="Action"><span>Action</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Adventure" data-label="Adventure"><span>Adventure</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Animation" data-label="Animation"><span>Animation</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Comedy" data-label="Comedy"><span>Comedy</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Drama" data-label="Drama"><span>Drama</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Fantasy" data-label="Fantasy"><span>Fantasy</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Mystery" data-label="Mystery"><span>Mystery</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Sci-Fi" data-label="Sci-Fi"><span>Sci-Fi</span></label>
+                                <label class="filter-option"><input type="radio" name="genre-pick" value="Thriller" data-label="Thriller"><span>Thriller</span></label>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="catalog-grid" id="catalog-grid" aria-live="polite"></div>
                 <div class="empty-state" id="empty-state" hidden>
-                    <h3>No titles in this orbit. Yet.</h3><p>Try another genre or switch your filters to discover something new.</p><button type="button" class="reset-filters" id="reset-filters">Reset filters</button>
+                    <h3>No titles in this orbit. Yet.</h3><p>Try another language or genre, or switch your filters to discover something new.</p><button type="button" class="reset-filters" id="reset-filters">Reset filters</button>
                 </div>
             </section>
         </div>
