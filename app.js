@@ -326,6 +326,7 @@ function syncWatchlistControls() {
 
 let activeLibraryCollection = "watchlist";
 let libraryStatusTimer = 0;
+const TOAST_EVENT = "bastet:toast";
 
 function finishLibraryStatusExit(event) {
     const status = event.currentTarget;
@@ -360,6 +361,37 @@ function announceLibraryStatus(message) {
         }
     }, 4000);
 }
+
+function clearLibraryStatus() {
+    window.clearTimeout(libraryStatusTimer);
+    libraryStatusTimer = 0;
+
+    const status = document.querySelector("#library-feedback");
+
+    if (!status) {
+        return;
+    }
+
+    status.hidden = true;
+    status.classList.remove("is-exiting");
+    status.textContent = "";
+}
+
+window.addEventListener(TOAST_EVENT, event => {
+    if (event.detail?.clear === true) {
+        clearLibraryStatus();
+        return;
+    }
+
+    const message = event.detail?.message;
+
+    if (typeof message !== "string" || !message.trim()) {
+        console.error("Toast event must include a non-empty message.");
+        return;
+    }
+
+    announceLibraryStatus(message);
+});
 
 function renderLibrary() {
     const grid = document.querySelector("#library-grid");
@@ -2018,6 +2050,8 @@ function navigateToCurrentView() {
         });
     }
 
+    updateHeroScrollEffect();
+
     // Fresh menu, full pill.
     document.querySelector(".sidebar")?.classList.remove("is-compact");
     lastScrollY = window.scrollY;
@@ -2063,9 +2097,37 @@ let lastScrollY = window.scrollY;
 let navCompactRaf = 0;
 let navTravel = 0;
 let navLastDir = 0;
+const featuredHero = document.querySelector("#featured-hero");
+const heroMotionPreference = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+);
+
+function updateHeroScrollEffect(scrollY = window.scrollY) {
+    if (!featuredHero) {
+        return;
+    }
+
+    const homeView = featuredHero.closest(".page-view");
+    const effectDistance = Math.max(featuredHero.offsetHeight * 0.75, 1);
+    const progress = !homeView?.hidden && !heroMotionPreference.matches
+        ? Math.min(Math.max(scrollY / effectDistance, 0), 1)
+        : 0;
+
+    featuredHero.style.setProperty(
+        "--hero-scroll-scale",
+        (1 + progress * 0.12).toFixed(3)
+    );
+    featuredHero.style.setProperty(
+        "--hero-scroll-offset",
+        `${(progress * 6).toFixed(2)}%`
+    );
+}
+
+heroMotionPreference.addEventListener("change", () => updateHeroScrollEffect());
 
 function updateNavCompact() {
     navCompactRaf = 0;
+    updateHeroScrollEffect();
 
     const sidebar = document.querySelector(".sidebar");
 
@@ -2101,6 +2163,8 @@ window.addEventListener("scroll", () => {
         navCompactRaf = requestAnimationFrame(updateNavCompact);
     }
 }, { passive: true });
+
+window.addEventListener("resize", () => updateHeroScrollEffect(), { passive: true });
 
 window.addEventListener("hashchange", navigateToCurrentView);
 
