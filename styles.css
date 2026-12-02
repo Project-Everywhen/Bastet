@@ -3,8 +3,9 @@
 
 /* ————————————————————————————————————————————————————————————————
    Color system. Every colored surface and text in the app reads from
-   these variables, so a future accent theme only needs to override
-   this block (e.g. `html[data-theme="ember"] { --accent: ...; }`).
+   these variables, so an accent theme only needs to override the three
+   brand tokens. `settings.js` writes data-theme on <html>; White uses
+   the defaults below and the data-theme blocks provide the rest.
    `-rgb` triplets feed every translucent layer via rgba(), keeping
    tints, scrims, and frosts in sync with their base color.
    ———————————————————————————————————————————————————————————————— */
@@ -12,10 +13,17 @@
     color-scheme: dark;
     font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-    /* Brand accent (default: monochrome white). */
+    /* Brand accent (default: monochrome white). Theme colors override
+       these tokens in the html[data-theme="..."] blocks below. */
     --accent: #ffffff;
     --accent-ink: #111111;
     --accent-hover: #e1e0e0;
+
+    /* Custom theme seed. settings.js replaces these on <html> when a
+       custom theme is applied; the Custom theme reads them. */
+    --custom-accent: #ff4d8d;
+    --custom-accent-ink: #111111;
+    --custom-accent-hover: #ff70a4;
 
     /* Base channels. */
     --bg: #080909;
@@ -106,6 +114,56 @@
     --switch-track: #37373a;
     --switch-knob: #c5c5c8;
 }
+
+/* Theme presets. White uses the :root defaults; each colored preset
+   keeps dark ink on its bright accent so buttons, switches and tags
+   stay readable. */
+html[data-theme="crimson"] {
+    --accent: #ef4444;
+    --accent-ink: #111111;
+    --accent-hover: #f87171;
+}
+
+html[data-theme="ocean"] {
+    --accent: #3b82f6;
+    --accent-ink: #111111;
+    --accent-hover: #60a5fa;
+}
+
+html[data-theme="violet"] {
+    --accent: #9466ff;
+    --accent-ink: #111111;
+    --accent-hover: #a78bfa;
+}
+
+html[data-theme="emerald"] {
+    --accent: #10b981;
+    --accent-ink: #111111;
+    --accent-hover: #34d399;
+}
+
+html[data-theme="amber"] {
+    --accent: #f59e0b;
+    --accent-ink: #111111;
+    --accent-hover: #fbbf24;
+}
+
+html[data-theme="rose"] {
+    --accent: #ec4899;
+    --accent-ink: #111111;
+    --accent-hover: #f472b6;
+}
+
+/* Custom reads the tokens settings.js derives from the color input;
+   dark picks get a lifted accent and readable ink. */
+html[data-theme="custom"] {
+    --accent: var(--custom-accent);
+    --accent-ink: var(--custom-accent-ink);
+    --accent-hover: var(--custom-accent-hover);
+}
+
+/* White is the default palette in :root; the attribute keeps the
+   current choice available to scripts and styles. */
 
 /* Predictable element sizing */
 * {
@@ -285,7 +343,7 @@ button {
 
 .nav-icons a[aria-current="page"],
 .nav-icons-bottom a[aria-current="page"] {
-    color: var(--text-primary);
+    color: var(--accent);
 }
 
 .nav-icons a[aria-current="page"] .material-symbols-rounded,

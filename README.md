@@ -10,6 +10,12 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 4. Start VS Code Live Server and open the served `index.html`. Don't open the HTML using a `file://` URL because JavaScript modules need to be served over HTTP.
 5. Refresh the page. The featured carousel should load the first movie's backdrop and use a transparent logo when TMDB has one. If there is no logo, the title is shown as styled text.
 
+## Settings preferences
+
+Settings are handled by `settings.js`, which `index.html` loads after `app.js`. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are stored in `localStorage` under `bastet.preferences.v1`. They are local to the browser and are not synced to an account. Selecting a preset theme previews it immediately; **Save changes** persists it. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored.
+
+The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
+
 ## Choosing the featured movies
 
 Edit `FEATURED_MOVIES` in `config.js`. Each entry is a direct TMDB ID plus its media type. `query`/`year` are human-readable labels/fallbacks only — no search is performed:
@@ -36,13 +42,13 @@ The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback pr
 
 All colors live as CSS custom properties in `:root` (`styles.css`), grouped as:
 
-- `--accent`, `--accent-ink`, `--accent-hover` — brand accent (default monochrome white): primary button, active hero dot, progress fill.
+- `--accent`, `--accent-ink`, `--accent-hover` — brand accent (default monochrome white): primary button, active hero dot, active navigation and progress fill.
 - `--bg` + `--bg-rgb`, `--ink-rgb`, `--frost-rgb`, `--shadow-rgb` — base channels; every translucent tint, scrim, and frost derives from these via `rgba(var(--…-rgb), …)`.
 - `--surface-*` — solid surfaces (raised, controls, placeholder).
 - `--text-*` — text ramp from primary to separator.
 - `--line-frost`, `--control-frost`, `--track-frost`, `--dot-idle`, `--tint-*`, `--scrim-*`, `--shadow-*` — translucent layers.
 
-A future accent theme only overrides this block — e.g. `html[data-theme="ember"] { --accent: #ff6b3d; ... }` — with no per-component edits. Two exceptions can't read page variables: the `theme-color` meta tag in `index.html` (keep it in sync with `--bg` manually) and `bastet-logo.svg` colors (it's loaded via `<img>`; inline it if it ever needs theming).
+Theme presets live in `html[data-theme="crimson"]`, `ocean`, `violet`, `emerald`, `amber` and `rose` blocks and override only the three accent tokens, so no per-component edits are needed. The Custom theme reads `--custom-accent`, `--custom-accent-ink` and `--custom-accent-hover`; `settings.js` derives readable ink and a hover shade from the chosen color and sets those variables on `<html>`. Very dark custom colors are lifted toward white until the accent remains visible on the dark canvas. Two exceptions can't read page variables: the `theme-color` meta tag in `index.html` (keep it in sync with `--bg` manually) and `bastet-logo.svg` colors (it's loaded via `<img>`; inline it if it ever needs theming).
 
 ## Important credential note
 

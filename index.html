@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="white">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,10 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=favorite,home,history,search,settings,calendar_month,add_circle,chevron_left,chevron_right,account_circle,close,tune,verified_user,devices,edit,arrow_forward,workspace_premium,help,logout,palette,play_circle,translate,shield,notifications,info,check,explore,arrow_drop_down,star&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
-  <link rel="stylesheet" href="styles.css?v=2.5">
-  <link rel="stylesheet" href="settings.css">
-  <link rel="stylesheet" href="discover.css">
+  <link rel="stylesheet" href="styles.css?v=2.7">
+  <link rel="stylesheet" href="settings.css?v=2.9">
+  <link rel="stylesheet" href="discover.css?v=2.7">
   <script type="module" src="app.js"></script>
+  <script type="module" src="settings.js"></script>
 </head>
 <body>
     <aside class="sidebar">
@@ -291,28 +292,70 @@
                 <section class="sp-panel sp-settings-panel" aria-labelledby="sp-appearance-title">
                     <div class="sp-section-heading">
                         <div class="sp-heading-icon"><span class="material-symbols-rounded" aria-hidden="true">palette</span></div>
-                        <div class="sp-heading-copy"><h3 id="sp-appearance-title">Appearance</h3><p>Choose the look that feels right.</p></div>
+                        <div class="sp-heading-copy"><h3 id="sp-appearance-title">Appearance</h3><p>Choose an accent color for Bastet.</p></div>
                     </div>
-                    <fieldset class="sp-appearance-options">
-                        <legend class="sp-sr-only">Appearance preference</legend>
-                        <label class="sp-theme-option">
-                            <input type="radio" name="appearance" value="light">
-                            <span class="sp-theme-preview sp-theme-preview-light"><i></i><i></i><i></i></span>
-                            <span class="sp-theme-label"><strong>Light</strong><small>Bright and clear</small></span>
-                            <span class="sp-radio-mark" aria-hidden="true"></span>
-                        </label>
-                        <label class="sp-theme-option">
-                            <input type="radio" name="appearance" value="dark" checked>
-                            <span class="sp-theme-preview sp-theme-preview-dark"><i></i><i></i><i></i></span>
-                            <span class="sp-theme-label"><strong>Dark</strong><small>Easy on the eyes</small></span>
-                            <span class="sp-radio-mark" aria-hidden="true"></span>
-                        </label>
-                        <label class="sp-theme-option">
-                            <input type="radio" name="appearance" value="system">
-                            <span class="sp-theme-preview sp-theme-preview-system"><i></i><i></i><i></i></span>
-                            <span class="sp-theme-label"><strong>System</strong><small>Match your device</small></span>
-                            <span class="sp-radio-mark" aria-hidden="true"></span>
-                        </label>
+                    <fieldset class="sp-theme-picker">
+                        <legend class="sp-sr-only">Theme color</legend>
+                        <div class="sp-theme-grid">
+                            <label class="sp-theme-choice" data-swatch="custom">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="custom">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-pencil material-symbols-rounded" aria-hidden="true">edit</span>
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Custom</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="white">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="white" checked>
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">White</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="crimson">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="crimson">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Crimson</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="ocean">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="ocean">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Ocean</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="violet">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="violet">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Violet</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="emerald">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="emerald">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Emerald</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="amber">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="amber">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Amber</span>
+                            </label>
+                            <label class="sp-theme-choice" data-swatch="rose">
+                                <input class="sp-theme-radio" type="radio" name="theme" value="rose">
+                                <span class="sp-theme-swatch">
+                                    <span class="sp-theme-check material-symbols-rounded" aria-hidden="true">check</span>
+                                </span>
+                                <span class="sp-theme-name">Rose</span>
+                            </label>
+                        </div>
+                        <input type="hidden" id="sp-custom-theme" name="customTheme" value="#ff4d8d">
                     </fieldset>
                 </section>
 
@@ -409,7 +452,7 @@
                 </section>
 
                 <div class="sp-form-actions">
-                    <p class="sp-form-note"><span class="material-symbols-rounded" aria-hidden="true">info</span> Prototype only — preferences are not saved.</p>
+                    <p class="sp-form-note"><span class="material-symbols-rounded" aria-hidden="true">info</span> Saved locally in this browser — no account sync.</p>
                     <div class="sp-action-buttons">
                         <button class="sp-button sp-button-quiet" type="reset">Reset</button>
                         <button class="sp-button sp-button-primary" type="submit"><span class="material-symbols-rounded" aria-hidden="true">check</span> Save changes</button>
@@ -417,14 +460,75 @@
                 </div>
             </form>
             <p class="sp-feedback" id="sp-feedback" role="status" aria-live="polite" hidden></p>
+
+            <dialog class="sp-theme-dialog" id="sp-theme-dialog" aria-labelledby="sp-theme-dialog-title" aria-describedby="sp-theme-dialog-description">
+                <div class="sp-theme-dialog-card">
+                    <header class="sp-theme-dialog-head">
+                        <div class="sp-theme-dialog-copy">
+                            <h3 id="sp-theme-dialog-title">Your custom color</h3>
+                            <p id="sp-theme-dialog-description">Choose a color for your theme.</p>
+                        </div>
+                        <button class="sp-theme-dialog-close" type="button" data-theme-dialog-close aria-label="Close custom color">
+                            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                        </button>
+                    </header>
+                    <div class="sp-theme-dialog-body">
+                        <section class="sp-theme-preview" aria-labelledby="sp-theme-preview-label">
+                            <p class="sp-theme-field-label" id="sp-theme-preview-label">Preview</p>
+                            <span class="sp-theme-preview-bar" id="sp-theme-preview-bar" aria-hidden="true"></span>
+                            <span class="sp-theme-preview-button" id="sp-theme-preview-button">Your accent</span>
+                            <p class="sp-theme-preview-note" id="sp-theme-preview-note" hidden></p>
+                        </section>
+
+                        <section class="sp-theme-recents" aria-labelledby="sp-theme-recents-label">
+                            <p class="sp-theme-field-label" id="sp-theme-recents-label">Recent colors</p>
+                            <div class="sp-theme-swatches" id="sp-theme-swatches"></div>
+                        </section>
+
+                        <div class="sp-theme-sliders">
+                            <div class="sp-theme-slider">
+                                <div class="sp-theme-slider-head">
+                                    <label for="sp-theme-hue">Hue</label>
+                                    <output for="sp-theme-hue" id="sp-theme-hue-value">0°</output>
+                                </div>
+                                <input class="sp-theme-range" id="sp-theme-hue" type="range" min="0" max="360" step="1" value="0">
+                            </div>
+                            <div class="sp-theme-slider">
+                                <div class="sp-theme-slider-head">
+                                    <label for="sp-theme-saturation">Saturation</label>
+                                    <output for="sp-theme-saturation" id="sp-theme-saturation-value">0%</output>
+                                </div>
+                                <input class="sp-theme-range" id="sp-theme-saturation" type="range" min="0" max="100" step="1" value="0">
+                            </div>
+                            <div class="sp-theme-slider">
+                                <div class="sp-theme-slider-head">
+                                    <label for="sp-theme-brightness">Brightness</label>
+                                    <output for="sp-theme-brightness" id="sp-theme-brightness-value">0%</output>
+                                </div>
+                                <input class="sp-theme-range" id="sp-theme-brightness" type="range" min="0" max="100" step="1" value="0">
+                            </div>
+                        </div>
+
+                        <div class="sp-theme-hex">
+                            <label class="sp-theme-field-label" for="sp-theme-hex-input">Hex color</label>
+                            <input class="sp-theme-hex-input" id="sp-theme-hex-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#CACACA" aria-describedby="sp-theme-hex-error">
+                            <p class="sp-theme-hex-error" id="sp-theme-hex-error" role="alert" hidden>Enter a hex color like #CACACA.</p>
+                        </div>
+                    </div>
+                    <footer class="sp-theme-dialog-actions">
+                        <button class="sp-button sp-button-quiet" type="button" data-theme-dialog-close>Cancel</button>
+                        <button class="sp-button sp-button-primary" type="button" id="sp-theme-save">Save theme</button>
+                    </footer>
+                </div>
+            </dialog>
         </div>
     </section>
 
     <section id="profile" class="page-view" hidden>
         <header class="page-header">
-            <p class="page-eyebrow">YOUR ACCOUNT</p>
+            <p class="page-eyebrow">PROTOTYPE PROFILE</p>
             <h2>Profile</h2>
-            <p>Manage your profile information and settings.</p>
+            <p>Sample account data only — no real account is connected.</p>
         </header>
         <div class="sp-scope">
             <div class="sp-profile-hero sp-panel">
@@ -458,9 +562,6 @@
                         <div><dt>Plan</dt><dd>Bastet Standard <span class="sp-detail-note">· Monthly</span></dd></div>
                         <div><dt>Next billing date</dt><dd>November 12, 2026</dd></div>
                     </dl>
-                    <a class="sp-text-link" href="#settings">
-                        Manage account preferences <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
-                    </a>
                 </section>
 
                 <nav class="sp-panel sp-account-menu" aria-label="Account menu">
@@ -498,6 +599,7 @@
                     Sign out
                 </button>
             </div>
+            <p class="sp-feedback" id="sp-profile-feedback" role="status" aria-live="polite" hidden></p>
         </div>
     </section>
     </main>
