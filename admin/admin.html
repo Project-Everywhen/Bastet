@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080909">
+    <meta name="robots" content="noindex">
+    <meta name="description" content="Bastet Admin — a self-contained demo prototype for managing the movie catalogue.">
+    <title>Admin sign in — Bastet Admin</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/images/bastet-logo.svg">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_forward,bar_chart,check,check_circle,close,database,delete,edit,edit_note,error,filter_list,info,key,live_tv,lock,logout,mail,movie,open_in_new,refresh,search,search_off,space_dashboard,star,warning&display=block">
+
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="admin.css">
+    <script type="module" src="admin.js"></script>
+</head>
+<body class="admin-body">
+    <div class="admin-app">
+        <!-- ————————————————————————————————————————————————
+             Login view. Prototype authentication only.
+             ———————————————————————————————————————————————— -->
+        <section class="admin-view admin-login" id="login-view" aria-labelledby="login-title">
+            <header class="admin-topbar admin-login-topbar">
+                <a class="admin-brand" href="../index.html" aria-label="Bastet Admin home">
+                    <img class="admin-brand-logo" src="../assets/images/bastet-logo.svg" alt="">
+                    <span class="admin-brand-name">Bastet</span>
+                    <span class="admin-brand-tag">Admin</span>
+                </a>
+                <a class="admin-back-link" href="../index.html">
+                    <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+                    Back to Bastet
+                </a>
+            </header>
+
+            <noscript>
+                <p class="admin-noscript" role="alert">Bastet Admin needs JavaScript enabled to sign in and manage the demo catalogue.</p>
+            </noscript>
+
+            <div class="admin-login-layout">
+                <div class="admin-login-intro">
+                    <p class="admin-eyebrow">CATALOGUE ADMINISTRATION</p>
+                    <h1 id="login-title">Keep the catalogue in order.</h1>
+                    <p class="admin-login-lede">
+                        A self-contained prototype for adding, editing and retiring titles in the Bastet demo catalogue.
+                    </p>
+                    <ul class="admin-login-points">
+                        <li>
+                            <span class="material-symbols-rounded" aria-hidden="true">edit_note</span>
+                            Add, edit and retire catalogue entries.
+                        </li>
+                        <li>
+                            <span class="material-symbols-rounded" aria-hidden="true">bar_chart</span>
+                            Watch status and genre analytics update live.
+                        </li>
+                        <li>
+                            <span class="material-symbols-rounded" aria-hidden="true">database</span>
+                            Stored in this browser — no database required.
+                        </li>
+                    </ul>
+                    <p class="admin-login-meta">Frontend checkpoint · Sample data · Demo authentication</p>
+                </div>
+
+                <div class="admin-login-card">
+                    <div class="admin-login-card-head">
+                        <span class="admin-login-icon">
+                            <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                        </span>
+                        <h2>Admin sign in</h2>
+                        <p>Use the demo credentials below. No real account is required.</p>
+                    </div>
+
+                    <form class="admin-login-form" id="login-form" novalidate>
+                        <div class="admin-field" data-field="email">
+                            <label for="login-email">Email address</label>
+                            <div class="admin-input-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">mail</span>
+                                <input
+                                    id="login-email"
+                                    name="email"
+                                    type="email"
+                                    inputmode="email"
+                                    autocomplete="username"
+                                    spellcheck="false"
+                                    placeholder="admin@bastet.demo"
+                                    required
+                                    aria-describedby="login-email-error"
+                                >
+                            </div>
+                            <p class="admin-field-error" id="login-email-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field" data-field="password">
+                            <label for="login-password">Password</label>
+                            <div class="admin-input-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                                <input
+                                    id="login-password"
+                                    name="password"
+                                    type="password"
+                                    autocomplete="current-password"
+                                    placeholder="Enter the demo password"
+                                    required
+                                    aria-describedby="login-password-error"
+                                >
+                            </div>
+                            <p class="admin-field-error" id="login-password-error" hidden></p>
+                        </div>
+
+                        <p class="admin-form-error" id="login-error" role="alert" hidden></p>
+
+                        <button class="admin-button admin-button-primary admin-login-submit" id="login-submit" type="submit">
+                            Sign in
+                            <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+                        </button>
+                    </form>
+
+                    <div class="admin-demo-access">
+                        <div class="admin-demo-head">
+                            <span class="admin-chip">Demo access</span>
+                            <button class="admin-text-button" id="fill-demo" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">key</span>
+                                Fill demo credentials
+                            </button>
+                        </div>
+                        <dl class="admin-credentials">
+                            <div>
+                                <dt>Email</dt>
+                                <dd class="admin-credential-value">admin@bastet.demo</dd>
+                            </div>
+                            <div>
+                                <dt>Password</dt>
+                                <dd class="admin-credential-value">bastet2026</dd>
+                            </div>
+                        </dl>
+                        <p class="admin-demo-warning">
+                            <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                            Prototype only — sign-in is checked in this browser. Never use real credentials.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <p class="admin-login-footnote">Bastet Admin prototype · Not connected to a database</p>
+        </section>
+
+        <!-- ————————————————————————————————————————————————
+             Dashboard view.
+             ———————————————————————————————————————————————— -->
+        <section class="admin-view admin-dashboard" id="dashboard-view" aria-labelledby="dashboard-title" hidden>
+            <header class="admin-topbar admin-dashboard-topbar">
+                <a class="admin-brand" href="../index.html" aria-label="Bastet Admin home">
+                    <img class="admin-brand-logo" src="../assets/images/bastet-logo.svg" alt="">
+                    <span class="admin-brand-name">Bastet</span>
+                    <span class="admin-brand-tag">Admin</span>
+                </a>
+                <div class="admin-topbar-actions">
+                    <span class="admin-session-chip">
+                        <span class="admin-session-dot" aria-hidden="true"></span>
+                        Demo session
+                    </span>
+                    <a class="admin-button admin-button-quiet admin-button-sm" href="../index.html" target="_blank" rel="noopener">
+                        <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
+                        View Bastet
+                    </a>
+                    <button class="admin-button admin-button-quiet admin-button-sm" id="logout-button" type="button">
+                        <span class="material-symbols-rounded" aria-hidden="true">logout</span>
+                        Sign out
+                    </button>
+                </div>
+            </header>
+
+            <main class="admin-main">
+                <header class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">BASTET ADMIN / CATALOGUE</p>
+                        <h1 id="dashboard-title" tabindex="-1">Catalogue dashboard</h1>
+                        <p class="admin-subtitle">Manage the demo movie catalogue. Changes are stored locally when browser storage is available.</p>
+                    </div>
+                    <button class="admin-button admin-button-primary" id="add-movie-button" type="button">
+                        <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                        Add movie
+                    </button>
+                </header>
+
+                <div class="admin-demo-banner" role="note">
+                    <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                    <p><strong>Sample data.</strong> All titles, statistics and sign-in are demo-only. No database is connected.</p>
+                    <button class="admin-text-button" id="reset-demo-button" type="button">
+                        <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+                        Reset demo data
+                    </button>
+                </div>
+
+                <section class="admin-stats" aria-labelledby="stats-title">
+                    <h2 class="admin-sr-only" id="stats-title">Catalogue statistics</h2>
+
+                    <article class="admin-stat-card">
+                        <div class="admin-stat-top">
+                            <span class="admin-stat-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">space_dashboard</span>
+                            </span>
+                            <span class="admin-stat-note">All entries</span>
+                        </div>
+                        <p class="admin-stat-value" id="stat-total">0</p>
+                        <p class="admin-stat-label">Total titles</p>
+                    </article>
+
+                    <article class="admin-stat-card">
+                        <div class="admin-stat-top">
+                            <span class="admin-stat-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">movie</span>
+                            </span>
+                            <span class="admin-stat-note">Feature films</span>
+                        </div>
+                        <p class="admin-stat-value" id="stat-movies">0</p>
+                        <p class="admin-stat-label">Movies</p>
+                    </article>
+
+                    <article class="admin-stat-card">
+                        <div class="admin-stat-top">
+                            <span class="admin-stat-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">live_tv</span>
+                            </span>
+                            <span class="admin-stat-note">Series</span>
+                        </div>
+                        <p class="admin-stat-value" id="stat-tv">0</p>
+                        <p class="admin-stat-label">TV shows</p>
+                    </article>
+
+                    <article class="admin-stat-card">
+                        <div class="admin-stat-top">
+                            <span class="admin-stat-icon">
+                                <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                            </span>
+                            <span class="admin-stat-note">Live on Bastet</span>
+                        </div>
+                        <p class="admin-stat-value" id="stat-published">0</p>
+                        <p class="admin-stat-label">Published</p>
+                    </article>
+                </section>
+
+                <div class="admin-insights">
+                    <section class="admin-panel admin-genre-panel" aria-labelledby="genre-analytics-title">
+                        <div class="admin-panel-head">
+                            <div>
+                                <p class="admin-eyebrow">SAMPLE ANALYTICS</p>
+                                <h2 id="genre-analytics-title">Titles by genre</h2>
+                            </div>
+                            <span class="admin-chip">
+                                <span class="material-symbols-rounded" aria-hidden="true">bar_chart</span>
+                                Demo data
+                            </span>
+                        </div>
+                        <div class="admin-genre-chart" id="genre-chart" role="list"></div>
+                        <p class="admin-panel-note" id="genre-note">Calculated from the demo catalogue.</p>
+                    </section>
+
+                    <section class="admin-panel admin-status-panel" aria-labelledby="status-analytics-title">
+                        <div class="admin-panel-head">
+                            <div>
+                                <p class="admin-eyebrow">SAMPLE ANALYTICS</p>
+                                <h2 id="status-analytics-title">Catalogue status</h2>
+                            </div>
+                            <span class="admin-chip admin-chip-strong" id="average-rating-chip">
+                                <span class="material-symbols-rounded" aria-hidden="true">star</span>
+                                <span id="average-rating">No ratings</span>
+                            </span>
+                        </div>
+                        <div class="admin-status-viz">
+                            <div class="admin-donut" id="status-donut" role="img" aria-label="Catalogue status breakdown">
+                                <span class="admin-donut-center">
+                                    <strong id="status-donut-total">0</strong>
+                                    <small>titles</small>
+                                </span>
+                            </div>
+                            <ul class="admin-status-legend" id="status-legend"></ul>
+                        </div>
+                        <p class="admin-panel-note">Status mix and average rating are calculated from the demo catalogue.</p>
+                    </section>
+                </div>
+
+                <section class="admin-panel admin-table-panel" aria-labelledby="table-title">
+                    <div class="admin-table-head">
+                        <div class="admin-table-heading">
+                            <p class="admin-eyebrow">MOVIE MANAGEMENT</p>
+                            <h2 id="table-title">Catalogue titles</h2>
+                            <p class="admin-table-summary" id="table-summary">Loading…</p>
+                        </div>
+                        <div class="admin-table-tools">
+                            <div class="admin-search">
+                                <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                                <input
+                                    id="catalogue-search"
+                                    type="search"
+                                    placeholder="Search titles or genres"
+                                    aria-label="Search catalogue"
+                                    autocomplete="off"
+                                >
+                                <button class="admin-search-clear" id="clear-search" type="button" aria-label="Clear search" hidden>
+                                    <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                                </button>
+                            </div>
+                            <label class="admin-filter">
+                                <span class="admin-sr-only">Filter by status</span>
+                                <select id="status-filter">
+                                    <option value="all">All statuses</option>
+                                    <option value="published">Published</option>
+                                    <option value="review">In review</option>
+                                    <option value="draft">Draft</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="admin-table-wrap" id="table-wrap">
+                        <table class="admin-table" id="catalogue-table">
+                            <caption class="admin-sr-only">Demo catalogue titles. Use the edit and delete buttons in each row to manage a title.</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Title</th>
+                                    <th scope="col">Year</th>
+                                    <th scope="col">Genre</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Rating</th>
+                                    <th scope="col"><span class="admin-sr-only">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="catalogue-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="admin-empty" id="table-empty" hidden>
+                        <span class="admin-empty-icon material-symbols-rounded" id="empty-icon" aria-hidden="true">movie</span>
+                        <h3 id="empty-title">No titles yet</h3>
+                        <p id="empty-copy">Add the first demo title to get started.</p>
+                        <button class="admin-button admin-button-primary" id="empty-action" type="button">
+                            <span class="material-symbols-rounded" id="empty-action-icon" aria-hidden="true">add</span>
+                            <span id="empty-action-label">Add movie</span>
+                        </button>
+                    </div>
+
+                    <div class="admin-table-foot">
+                        <p id="table-foot-note">Sample catalogue stored in this browser.</p>
+                        <p id="table-foot-count">Showing 0 titles</p>
+                    </div>
+                </section>
+            </main>
+
+            <footer class="admin-footer">
+                <p>Bastet Admin prototype</p>
+                <p>Sample data only · Not connected to a database</p>
+            </footer>
+        </section>
+
+        <!-- ————————————————————————————————————————————————
+             Add / edit dialog.
+             ———————————————————————————————————————————————— -->
+        <dialog class="admin-dialog" id="movie-dialog" aria-labelledby="movie-dialog-title">
+            <form class="admin-dialog-card" id="movie-form" novalidate>
+                <div class="admin-dialog-head">
+                    <div>
+                        <p class="admin-eyebrow" id="movie-dialog-eyebrow">NEW CATALOGUE ENTRY</p>
+                        <h2 id="movie-dialog-title">Add movie</h2>
+                        <p class="admin-dialog-sub" id="movie-dialog-sub">Add a title to the local demo catalogue.</p>
+                    </div>
+                    <button class="admin-icon-button admin-icon-button-solid" id="movie-dialog-close" type="button" aria-label="Close form">
+                        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                    </button>
+                </div>
+
+                <div class="admin-form-grid">
+                    <div class="admin-field admin-field-wide" data-field="title">
+                        <label for="movie-title">Title <span class="admin-required" aria-hidden="true">*</span></label>
+                        <input
+                            id="movie-title"
+                            name="title"
+                            type="text"
+                            maxlength="120"
+                            autocomplete="off"
+                            placeholder="e.g. Midnight Atlas"
+                            required
+                            aria-describedby="movie-title-error"
+                        >
+                        <p class="admin-field-error" id="movie-title-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="year">
+                        <label for="movie-year">Year <span class="admin-required" aria-hidden="true">*</span></label>
+                        <input
+                            id="movie-year"
+                            name="year"
+                            type="number"
+                            inputmode="numeric"
+                            min="1888"
+                            max="2031"
+                            step="1"
+                            placeholder="2026"
+                            required
+                            aria-describedby="movie-year-error"
+                        >
+                        <p class="admin-field-error" id="movie-year-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="mediaType">
+                        <label for="movie-type">Type <span class="admin-required" aria-hidden="true">*</span></label>
+                        <select id="movie-type" name="mediaType" required aria-describedby="movie-type-error">
+                            <option value="movie">Movie</option>
+                            <option value="tv">TV show</option>
+                        </select>
+                        <p class="admin-field-error" id="movie-type-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="genre">
+                        <label for="movie-genre">Genre <span class="admin-required" aria-hidden="true">*</span></label>
+                        <select id="movie-genre" name="genre" required aria-describedby="movie-genre-error">
+                            <option value="" disabled selected>Choose a genre</option>
+                            <option value="Action">Action</option>
+                            <option value="Adventure">Adventure</option>
+                            <option value="Animation">Animation</option>
+                            <option value="Comedy">Comedy</option>
+                            <option value="Crime">Crime</option>
+                            <option value="Documentary">Documentary</option>
+                            <option value="Drama">Drama</option>
+                            <option value="Fantasy">Fantasy</option>
+                            <option value="Horror">Horror</option>
+                            <option value="Mystery">Mystery</option>
+                            <option value="Romance">Romance</option>
+                            <option value="Sci-Fi">Sci-Fi</option>
+                            <option value="Thriller">Thriller</option>
+                            <option value="Western">Western</option>
+                        </select>
+                        <p class="admin-field-error" id="movie-genre-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="status">
+                        <label for="movie-status">Status <span class="admin-required" aria-hidden="true">*</span></label>
+                        <select id="movie-status" name="status" required aria-describedby="movie-status-error">
+                            <option value="published">Published</option>
+                            <option value="review">In review</option>
+                            <option value="draft" selected>Draft</option>
+                        </select>
+                        <p class="admin-field-error" id="movie-status-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="rating">
+                        <label for="movie-rating">Rating <span class="admin-optional">(optional)</span></label>
+                        <input
+                            id="movie-rating"
+                            name="rating"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            max="10"
+                            step="0.1"
+                            placeholder="e.g. 7.8"
+                            aria-describedby="movie-rating-hint movie-rating-error"
+                        >
+                        <p class="admin-field-hint" id="movie-rating-hint">0 to 10. Leave blank if not rated.</p>
+                        <p class="admin-field-error" id="movie-rating-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field admin-field-wide" data-field="synopsis">
+                        <label for="movie-synopsis">Synopsis <span class="admin-optional">(optional)</span></label>
+                        <textarea
+                            id="movie-synopsis"
+                            name="synopsis"
+                            rows="3"
+                            maxlength="280"
+                            placeholder="A short description for the demo catalogue."
+                            aria-describedby="movie-synopsis-hint movie-synopsis-error"
+                        ></textarea>
+                        <p class="admin-field-hint" id="movie-synopsis-hint"><span id="synopsis-count">0</span>/280 characters</p>
+                        <p class="admin-field-error" id="movie-synopsis-error" hidden></p>
+                    </div>
+                </div>
+
+                <p class="admin-form-error" id="movie-form-error" role="alert" hidden></p>
+
+                <div class="admin-dialog-actions">
+                    <p class="admin-dialog-note">
+                        <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                        Saved to this browser only.
+                    </p>
+                    <div class="admin-dialog-buttons">
+                        <button class="admin-button admin-button-quiet" id="movie-cancel" type="button">Cancel</button>
+                        <button class="admin-button admin-button-primary" id="movie-save" type="submit">
+                            <span class="material-symbols-rounded" id="movie-save-icon" aria-hidden="true">add</span>
+                            <span id="movie-save-label">Add to catalogue</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- ————————————————————————————————————————————————
+             Confirmation dialog (delete / reset).
+             ———————————————————————————————————————————————— -->
+        <dialog class="admin-dialog admin-dialog-confirm" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+            <div class="admin-dialog-card">
+                <div class="admin-dialog-head admin-confirm-head">
+                    <span class="admin-confirm-icon">
+                        <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+                    </span>
+                    <div>
+                        <p class="admin-eyebrow">CONFIRM ACTION</p>
+                        <h2 id="confirm-title">Remove this title?</h2>
+                    </div>
+                </div>
+                <p class="admin-confirm-copy" id="confirm-copy"></p>
+                <p class="admin-confirm-note">This action updates the local demo catalogue and cannot be undone.</p>
+                <div class="admin-dialog-actions admin-dialog-actions-end">
+                    <button class="admin-button admin-button-quiet" id="confirm-cancel" type="button">Cancel</button>
+                    <button class="admin-button admin-button-danger" id="confirm-action" type="button">
+                        <span class="material-symbols-rounded" id="confirm-action-icon" aria-hidden="true">delete</span>
+                        <span id="confirm-action-label">Delete title</span>
+                    </button>
+                </div>
+            </div>
+        </dialog>
+
+        <div class="admin-toast" id="admin-toast" role="status" aria-live="polite" hidden>
+            <span class="material-symbols-rounded" id="admin-toast-icon" aria-hidden="true">check_circle</span>
+            <span id="admin-toast-message"></span>
+        </div>
+    </div>
+</body>
+</html>

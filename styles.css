@@ -3,8 +3,9 @@
 
 /* ————————————————————————————————————————————————————————————————
    Color system. Every colored surface and text in the app reads from
-   these variables, so a future accent theme only needs to override
-   this block (e.g. `html[data-theme="ember"] { --accent: ...; }`).
+   these variables, so an accent theme only needs to override the three
+   brand tokens. `settings.js` writes data-theme on <html>; White uses
+   the defaults below and the data-theme blocks provide the rest.
    `-rgb` triplets feed every translucent layer via rgba(), keeping
    tints, scrims, and frosts in sync with their base color.
    ———————————————————————————————————————————————————————————————— */
@@ -12,10 +13,18 @@
     color-scheme: dark;
     font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-    /* Brand accent (default: monochrome white). */
+    /* Brand accent (default: monochrome white). Theme colors override
+       these tokens in the html[data-theme="..."] blocks below. */
     --accent: #ffffff;
     --accent-ink: #111111;
     --accent-hover: #e1e0e0;
+
+    /* Custom theme seed. settings.js replaces these on <html> when a
+       custom theme is applied; the Custom theme reads them. */
+    --custom-accent: #ff4d8d;
+    --custom-accent-ink: #111111;
+    --custom-accent-hover: #ff70a4;
+    --custom-active-icon-accent: var(--text-nav);
 
     /* Base channels. */
     --bg: #080909;
@@ -37,6 +46,7 @@
     --text-body: #f0eeea;
     --text-quiet: #f2f0f0;
     --text-nav: #8f8f8f;
+    --active-icon-accent: var(--text-nav);
     --text-muted: #8e8e93;
     --text-faint: #99999f;
     --text-soft: #aaaab0;
@@ -106,6 +116,66 @@
     --switch-track: #37373a;
     --switch-knob: #c5c5c8;
 }
+
+/* Theme presets. White uses the :root defaults; each colored preset
+   keeps dark ink on its bright accent so buttons, switches and tags
+   stay readable. */
+html[data-theme="crimson"] {
+    --accent: #ef4444;
+    --accent-ink: #111111;
+    --accent-hover: #f87171;
+}
+
+html[data-theme="ocean"] {
+    --accent: #3b82f6;
+    --accent-ink: #111111;
+    --accent-hover: #60a5fa;
+}
+
+html[data-theme="violet"] {
+    --accent: #9466ff;
+    --accent-ink: #111111;
+    --accent-hover: #a78bfa;
+}
+
+html[data-theme="emerald"] {
+    --accent: #10b981;
+    --accent-ink: #111111;
+    --accent-hover: #34d399;
+}
+
+html[data-theme="amber"] {
+    --accent: #f59e0b;
+    --accent-ink: #111111;
+    --accent-hover: #fbbf24;
+}
+
+html[data-theme="rose"] {
+    --accent: #ec4899;
+    --accent-ink: #111111;
+    --accent-hover: #f472b6;
+}
+
+html[data-theme="crimson"],
+html[data-theme="ocean"],
+html[data-theme="violet"],
+html[data-theme="emerald"],
+html[data-theme="amber"],
+html[data-theme="rose"] {
+    --active-icon-accent: var(--accent);
+}
+
+/* Custom reads the tokens settings.js derives from the color input;
+   dark picks get a lifted accent and readable ink. */
+html[data-theme="custom"] {
+    --accent: var(--custom-accent);
+    --accent-ink: var(--custom-accent-ink);
+    --accent-hover: var(--custom-accent-hover);
+    --active-icon-accent: var(--custom-active-icon-accent);
+}
+
+/* White is the default palette in :root; the attribute keeps the
+   current choice available to scripts and styles. */
 
 /* Predictable element sizing */
 * {
@@ -285,11 +355,12 @@ button {
 
 .nav-icons a[aria-current="page"],
 .nav-icons-bottom a[aria-current="page"] {
-    color: var(--text-primary);
+    color: var(--accent);
 }
 
 .nav-icons a[aria-current="page"] .material-symbols-rounded,
 .nav-icons-bottom a[aria-current="page"] .material-symbols-rounded {
+    color: var(--active-icon-accent);
     font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
 }
 
@@ -468,7 +539,33 @@ button {
     /* TMDB Integration */
     position: relative;
     overflow: hidden;
+    overflow-anchor: none;
+    isolation: isolate;
+    background-color: var(--bg);
+}
 
+.hero::before,
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.hero::before {
+    z-index: -2;
+    background-image: var(--hero-backdrop, none);
+    background-size: cover;
+    background-position: center 20%;
+    transform:
+        translate3d(0, var(--hero-scroll-offset, 0%), 0)
+        scale(var(--hero-scroll-scale, 1));
+    transform-origin: center 50%;
+    will-change: transform;
+}
+
+.hero::after {
+    z-index: -1;
     /* Readability gradient kept light so the artwork stays vivid. */
     background-image:
         linear-gradient(
@@ -482,14 +579,12 @@ button {
           0deg,
             var(--bg) 0%,
             transparent 32%
-        ),
-        var(--hero-backdrop, none);
-
-    background-size: cover;
-    background-position: center 20%;
+        );
 }
 
 .hero-copy {
+    position: relative;
+    z-index: 1;
     width: min(760px, 68%);
 
     /* Keep text legible over brighter artwork. */
@@ -1026,6 +1121,9 @@ h1 {
         min-height: clamp(440px, 62svh, 560px);
         align-items: flex-end;
         padding: 32px 18px 82px;
+    }
+
+    .hero::before {
         background-position: 60% center;
     }
 
@@ -1437,6 +1535,11 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .hero::before {
+        transform: none;
+        will-change: auto;
+    }
+
     .media-card,
     .media-image,
     .hero-content-enter > *,

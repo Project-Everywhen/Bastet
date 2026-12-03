@@ -6,6 +6,15 @@ import {
     FEATURED_MOVIES,
     CONTINUE_WATCHING
 } from "./config.js";
+import {
+    addToWatchlist,
+    clearHistory,
+    getHistory,
+    getWatchlist,
+    isInWatchlist,
+    removeFromWatchlist,
+    STORAGE_CHANGE_EVENT
+} from "./storage.js";
 
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p/";
@@ -176,10 +185,17 @@ async function loadFeaturedMovie(index) {
     const movie = await getFeaturedDetails(index);
 
     currentFeaturedRef = {
-        id: featuredConfig.id,
-        mediaType: featuredConfig.mediaType || "movie"
+        id: movie.id || featuredConfig.id,
+        mediaType: featuredConfig.mediaType || "movie",
+        title: movie.title || movie.name || "Untitled",
+        posterPath: movie.poster_path,
+        backdropPath: movie.backdrop_path,
+        releaseDate: movie.release_date || movie.first_air_date || "",
+        voteAverage: movie.vote_average,
+        overview: movie.overview
     };
 
+    syncWatchlistControls();
     renderFeaturedMovie(movie, featuredConfig);
     warmFeaturedNeighbors(index);
 }
@@ -200,6 +216,381 @@ function createStarIcon(extraClass = "") {
     return icon;
 }
 
+function toStoredMedia(media) {
+    return {
+        id: media?.id,
+        mediaType: media?.mediaType || media?.media_type || media?.type,
+        title: media?.title || media?.name,
+        posterPath: media?.posterPath || media?.poster_path,
+        backdropPath: media?.backdropPath || media?.backdrop_path,
+        releaseDate: media?.releaseDate || media?.release_date || media?.first_air_date,
+        voteAverage: media?.voteAverage ?? media?.vote_average,
+        overview: media?.overview
+    };
+}
+
+function createWatchlistButton(media) {
+    const storedMedia = toStoredMedia(media);
+
+    if (!storedMedia.id || !["movie", "tv"].includes(storedMedia.mediaType)) {
+        return null;
+    }
+
+    const button = document.createElement("button");
+    const icon = document.createElement("span");
+
+    button.type = "button";
+    button.className = "media-save-button";
+    button.dataset.watchlistKey = `${storedMedia.mediaType}:${storedMedia.id}`;
+    button.dataset.title = storedMedia.title || "title";
+    const saved = isInWatchlist(storedMedia);
+    button.setAttribute("aria-pressed", String(saved));
+
+    icon.className = "material-symbols-rounded";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "favorite";
+    button.append(icon);
+    updateWatchlistButton(button, saved, storedMedia.title);
+
+    button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const fromLibrary = Boolean(event.currentTarget.closest("#library-grid"));
+        const wasSaved = isInWatchlist(storedMedia);
+        const result = wasSaved
+            ? removeFromWatchlist(storedMedia)
+            : addToWatchlist(storedMedia);
+
+        if (!result.ok) {
+            announceLibraryStatus("This title could not be updated in your watchlist.");
+            return;
+        }
+
+        const action = wasSaved ? "Removed from" : "Added to";
+        announceLibraryStatus(result.persisted
+            ? `${storedMedia.title} ${action.toLowerCase()} your watchlist.`
+            : `${storedMedia.title} is updated for this tab only; browser storage is unavailable.`);
+        syncWatchlistControls();
+
+        if (wasSaved && fromLibrary) {
+            const nextControl = document.querySelector(
+                "#library-grid .media-save-button, [data-library-collection='watchlist']"
+            );
+            nextControl?.focus();
+        }
+    });
+
+    return button;
+}
+
+function updateWatchlistButton(button, saved, title) {
+    const action = saved ? "Remove from" : "Add to";
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute("aria-label", `${action} watchlist: ${title || "title"}`);
+    button.title = `${action} watchlist`;
+}
+
+function syncWatchlistControls() {
+    const savedKeys = new Set(
+        getWatchlist().map(item => `${item.mediaType}:${item.id}`)
+    );
+
+    document.querySelectorAll(".media-save-button").forEach(button => {
+        updateWatchlistButton(
+            button,
+            savedKeys.has(button.dataset.watchlistKey),
+            button.dataset.title
+        );
+    });
+
+    const heroButton = document.querySelector("#hero-watchlist-button");
+
+    if (heroButton && currentFeaturedRef) {
+        const saved = savedKeys.has(
+            `${currentFeaturedRef.mediaType}:${currentFeaturedRef.id}`
+        );
+        const label = heroButton.querySelector(".hero-watchlist-label");
+
+        heroButton.setAttribute("aria-pressed", String(saved));
+        heroButton.setAttribute(
+            "aria-label",
+            `${saved ? "Remove" : "Add"} ${currentFeaturedRef.title} ${saved ? "from" : "to"} watchlist`
+        );
+
+        if (label) {
+            label.textContent = saved ? "In Watchlist" : "Watchlist";
+        }
+    }
+}
+
+let activeLibraryCollection = "watchlist";
+let libraryStatusTimer = 0;
+const TOAST_EVENT = "bastet:toast";
+
+function finishLibraryStatusExit(event) {
+    const status = event.currentTarget;
+
+    if (event.target !== status || !status.classList.contains("is-exiting")) {
+        return;
+    }
+
+    status.hidden = true;
+    status.classList.remove("is-exiting");
+}
+
+function announceLibraryStatus(message) {
+    const status = document.querySelector("#library-feedback");
+
+    if (!status) {
+        return;
+    }
+
+    window.clearTimeout(libraryStatusTimer);
+    status.classList.remove("is-exiting");
+    status.hidden = true;
+    void status.offsetWidth;
+    status.textContent = message;
+    status.hidden = false;
+    libraryStatusTimer = window.setTimeout(() => {
+        status.classList.add("is-exiting");
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            status.hidden = true;
+            status.classList.remove("is-exiting");
+        }
+    }, 4000);
+}
+
+function clearLibraryStatus() {
+    window.clearTimeout(libraryStatusTimer);
+    libraryStatusTimer = 0;
+
+    const status = document.querySelector("#library-feedback");
+
+    if (!status) {
+        return;
+    }
+
+    status.hidden = true;
+    status.classList.remove("is-exiting");
+    status.textContent = "";
+}
+
+window.addEventListener(TOAST_EVENT, event => {
+    if (event.detail?.clear === true) {
+        clearLibraryStatus();
+        return;
+    }
+
+    const message = event.detail?.message;
+
+    if (typeof message !== "string" || !message.trim()) {
+        console.error("Toast event must include a non-empty message.");
+        return;
+    }
+
+    announceLibraryStatus(message);
+});
+
+function renderLibrary() {
+    const grid = document.querySelector("#library-grid");
+
+    if (!grid) {
+        return;
+    }
+
+    const watchlist = getWatchlist();
+    const history = getHistory();
+    const records = activeLibraryCollection === "history" ? history : watchlist;
+    syncLibraryCards(records, activeLibraryCollection);
+    updateLibrarySummary(watchlist, history);
+}
+
+function createLibraryCard(record, collection) {
+    const card = createMediaCard({
+        id: record.id,
+        media_type: record.mediaType,
+        title: record.title,
+        poster_path: record.posterPath,
+        backdrop_path: record.backdropPath,
+        release_date: record.releaseDate,
+        vote_average: record.voteAverage,
+        overview: record.overview
+    });
+
+    card.dataset.libraryKey = `${record.mediaType}:${record.id}`;
+
+    if (collection === "history" && record.viewedAt) {
+        const details = card.querySelector(".media-card-details");
+        const viewedDate = new Date(record.viewedAt);
+
+        if (details && Number.isFinite(viewedDate.getTime())) {
+            const date = document.createElement("small");
+            date.className = "library-viewed-date";
+            date.textContent = `Viewed ${viewedDate.toLocaleDateString()}`;
+            details.append(date);
+        }
+    }
+
+    fitCardTitle(card);
+    return card;
+}
+
+function syncLibraryCards(records, collection) {
+    const grid = document.querySelector("#library-grid");
+
+    if (!grid) {
+        return;
+    }
+
+    const recordsByKey = new Map(
+        records.map(record => [`${record.mediaType}:${record.id}`, record])
+    );
+    const existingCards = new Map(
+        [...grid.children]
+            .filter(card => card.dataset.libraryKey)
+            .map(card => [card.dataset.libraryKey, card])
+    );
+
+    existingCards.forEach((card, key) => {
+        if (!recordsByKey.has(key)) {
+            card.remove();
+            existingCards.delete(key);
+        }
+    });
+
+    records.forEach((record, index) => {
+        const key = `${record.mediaType}:${record.id}`;
+        let card = existingCards.get(key);
+
+        if (!card) {
+            card = createLibraryCard(record, collection);
+            existingCards.set(key, card);
+        }
+
+        const cardAtIndex = grid.children[index] || null;
+
+        if (cardAtIndex !== card) {
+            grid.insertBefore(card, cardAtIndex);
+        }
+    });
+}
+
+function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()) {
+    const watchlistCount = document.querySelector("#library-watchlist-count");
+    const historyCount = document.querySelector("#library-history-count");
+    const clearHistoryButton = document.querySelector("#library-clear-history");
+    const activeCount = activeLibraryCollection === "history"
+        ? history.length
+        : watchlist.length;
+    const grid = document.querySelector("#library-grid");
+
+    if (watchlistCount) {
+        watchlistCount.textContent = String(watchlist.length);
+    }
+
+    if (historyCount) {
+        historyCount.textContent = String(history.length);
+    }
+
+    document.querySelectorAll("[data-library-collection]").forEach(button => {
+        const selected = button.dataset.libraryCollection === activeLibraryCollection;
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+
+    if (clearHistoryButton) {
+        clearHistoryButton.hidden =
+            activeLibraryCollection !== "history" || history.length === 0;
+        clearHistoryButton.disabled = history.length === 0;
+    }
+
+    if (grid) {
+        grid.hidden = activeCount === 0;
+    }
+
+    document.querySelector("#library-empty-watchlist").hidden =
+        activeLibraryCollection !== "watchlist" || watchlist.length > 0;
+    document.querySelector("#library-empty-history").hidden =
+        activeLibraryCollection !== "history" || history.length > 0;
+}
+
+function bindLibraryControls() {
+    const libraryFeedback = document.querySelector("#library-feedback");
+    libraryFeedback?.addEventListener("animationend", finishLibraryStatusExit);
+    libraryFeedback?.addEventListener("animationcancel", finishLibraryStatusExit);
+
+    document.querySelectorAll("[data-library-collection]").forEach(button => {
+        button.addEventListener("click", () => {
+            activeLibraryCollection = button.dataset.libraryCollection;
+            renderLibrary();
+        });
+    });
+
+    document.querySelector("#library-clear-history")?.addEventListener("click", () => {
+        const result = clearHistory();
+
+        if (!result.ok) {
+            announceLibraryStatus("Viewing history could not be cleared.");
+            return;
+        }
+
+        announceLibraryStatus(result.persisted
+            ? "Viewing history cleared."
+            : "Viewing history cleared for this tab only; browser storage is unavailable.");
+        document.querySelector("[data-library-collection='history']")?.focus();
+    });
+
+    document.querySelector("#hero-watchlist-button")?.addEventListener("click", () => {
+        if (!currentFeaturedRef) {
+            announceLibraryStatus("The featured title is still loading.");
+            return;
+        }
+
+        const storedMedia = toStoredMedia(currentFeaturedRef);
+        const wasSaved = isInWatchlist(storedMedia);
+        const result = wasSaved
+            ? removeFromWatchlist(storedMedia)
+            : addToWatchlist(storedMedia);
+
+        if (!result.ok) {
+            announceLibraryStatus("This title could not be updated in your watchlist.");
+            return;
+        }
+
+        const action = wasSaved ? "Removed from" : "Added to";
+        announceLibraryStatus(result.persisted
+            ? `${currentFeaturedRef.title} ${action.toLowerCase()} your watchlist.`
+            : `${currentFeaturedRef.title} is updated for this tab only; browser storage is unavailable.`);
+        syncWatchlistControls();
+    });
+
+    window.addEventListener(STORAGE_CHANGE_EVENT, event => {
+        const collection = event.detail?.collection;
+
+        if (!["watchlist", "history"].includes(collection)) {
+            return;
+        }
+
+        if (collection === "watchlist") {
+            syncWatchlistControls();
+        }
+
+        const watchlist = getWatchlist();
+        const history = getHistory();
+        updateLibrarySummary(watchlist, history);
+
+        if (!document.querySelector("#library").hidden &&
+            activeLibraryCollection === collection) {
+            syncLibraryCards(collection === "history" ? history : watchlist, collection);
+        }
+    });
+
+    renderLibrary();
+    syncWatchlistControls();
+}
+
 function createMediaCard(media, options = {}) {
     const {
         progress,
@@ -212,7 +603,7 @@ function createMediaCard(media, options = {}) {
     const isUpcoming = Boolean(upcoming);
 
     const title = media.title || media.name || "Untitled";
-    const releaseDate = media.release_date || media.first_air_date || "";
+    const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
 
     const card = document.createElement("article");
     card.className = `media-card ${
@@ -223,8 +614,8 @@ function createMediaCard(media, options = {}) {
     artwork.className = "media-art";
 
     const posterPath = isContinue || isUpcoming
-        ? bannerPath || media.backdrop_path || media.poster_path
-        : media.poster_path || media.backdrop_path;
+        ? bannerPath || media.backdrop_path || media.backdropPath || media.poster_path || media.posterPath
+        : media.poster_path || media.posterPath || media.backdrop_path || media.backdropPath;
 
     if (posterPath) {
         const image = document.createElement("img");
@@ -380,10 +771,16 @@ function createMediaCard(media, options = {}) {
     metadata.append(
         `${year} · `,
         createStarIcon(),
-        ` ${Number(media.vote_average || 0).toFixed(1)}`
+        ` ${Number(media.vote_average ?? media.voteAverage ?? 0).toFixed(1)}`
     );
 
     details.append(heading, metadata);
+    const watchlistButton = createWatchlistButton(media);
+
+    if (watchlistButton) {
+        artwork.append(watchlistButton);
+    }
+
     card.append(artwork, details);
 
     return card;
@@ -676,10 +1073,14 @@ function renderFeaturedMovie(movie, featuredConfig) {
         : movie.episode_run_time?.[0];
     const runtimeText = formatRuntime(runtimeMinutes);
     const runtimeElement = document.querySelector("#featured-runtime");
+    const runtimeSeparator = document.querySelector("#featured-runtime-separator");
 
     if (runtimeElement) {
-        runtimeElement.textContent = runtimeText ? `• ${runtimeText}` : "";
+        runtimeElement.textContent = runtimeText || "";
         runtimeElement.hidden = !runtimeText;
+    }
+    if (runtimeSeparator) {
+        runtimeSeparator.hidden = !runtimeText;
     }
 
     document.querySelector("#featured-synopsis").textContent =
@@ -1653,6 +2054,8 @@ function navigateToCurrentView() {
         });
     }
 
+    updateHeroScrollEffect();
+
     // Fresh menu, full pill.
     document.querySelector(".sidebar")?.classList.remove("is-compact");
     lastScrollY = window.scrollY;
@@ -1665,6 +2068,10 @@ function navigateToCurrentView() {
         // Discover catalog lives inside the search view now; boot it
         // lazily on first visit. Init itself runs only once.
         queueMicrotask(() => initDiscoverView());
+    }
+
+    if (activeRoute === "library") {
+        queueMicrotask(renderLibrary);
     }
 
     // Update the active navigation link for accessibility.
@@ -1694,9 +2101,37 @@ let lastScrollY = window.scrollY;
 let navCompactRaf = 0;
 let navTravel = 0;
 let navLastDir = 0;
+const featuredHero = document.querySelector("#featured-hero");
+const heroMotionPreference = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+);
+
+function updateHeroScrollEffect(scrollY = window.scrollY) {
+    if (!featuredHero) {
+        return;
+    }
+
+    const homeView = featuredHero.closest(".page-view");
+    const effectDistance = Math.max(featuredHero.offsetHeight * 0.75, 1);
+    const progress = !homeView?.hidden && !heroMotionPreference.matches
+        ? Math.min(Math.max(scrollY / effectDistance, 0), 1)
+        : 0;
+
+    featuredHero.style.setProperty(
+        "--hero-scroll-scale",
+        (1 + progress * 0.12).toFixed(3)
+    );
+    featuredHero.style.setProperty(
+        "--hero-scroll-offset",
+        `${(progress * 6).toFixed(2)}%`
+    );
+}
+
+heroMotionPreference.addEventListener("change", () => updateHeroScrollEffect());
 
 function updateNavCompact() {
     navCompactRaf = 0;
+    updateHeroScrollEffect();
 
     const sidebar = document.querySelector(".sidebar");
 
@@ -1733,8 +2168,11 @@ window.addEventListener("scroll", () => {
     }
 }, { passive: true });
 
+window.addEventListener("resize", () => updateHeroScrollEffect(), { passive: true });
+
 window.addEventListener("hashchange", navigateToCurrentView);
 
+bindLibraryControls();
 navigateToCurrentView();
 
 // Live TMDB search for the #search view, reusing the shelf cards.
@@ -1856,7 +2294,7 @@ if (searchClear) {
 }
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
-// mood/genre filters plus a weekly spotlight. Boots lazily on first
+// mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
 // visit so home loads cost nothing extra.
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
@@ -1890,6 +2328,7 @@ const DISCOVER_TV_GENRES = {
 let discoverBooted = false;
 let discoverType = "All";
 let discoverGenre = "All";
+let discoverLanguage = "All";
 let discoverRequestId = 0;
 let discoverGenreNames = null;
 
@@ -2005,7 +2444,10 @@ async function loadDiscoverCatalog() {
     const discoverEndpoint = (mediaType, genreId) => tmdb(`/discover/${mediaType}`, {
         ...baseParams,
         sort_by: "popularity.desc",
-        ...(genreId ? { with_genres: genreId } : {})
+        ...(genreId ? { with_genres: genreId } : {}),
+        ...(discoverLanguage !== "All"
+            ? { with_original_language: discoverLanguage }
+            : {})
     }).then(data => (data.results || []).map(media => ({ ...media, media_type: mediaType === "movie" ? "movie" : "tv" })));
 
     try {
@@ -2015,7 +2457,7 @@ async function loadDiscoverCatalog() {
             items = await discoverEndpoint("movie", DISCOVER_MOVIE_GENRES[discoverGenre]);
         } else if (discoverType === "TV Show") {
             items = await discoverEndpoint("tv", DISCOVER_TV_GENRES[discoverGenre]);
-        } else if (discoverGenre === "All") {
+        } else if (discoverGenre === "All" && discoverLanguage === "All") {
             const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
             items = (data.results || []).filter(media =>
                 ["movie", "tv"].includes(media.media_type)
@@ -2203,6 +2645,108 @@ function setDiscoverGenre(genre) {
     }
 }
 
+function syncLanguageDropdown(language) {
+    const radios = discoverRoot.querySelectorAll(
+        '#language-dropdown-list input[type="radio"]'
+    );
+    const match = [...radios].find(radio => radio.value === language);
+
+    if (!match) {
+        return;
+    }
+
+    radios.forEach(radio => {
+        radio.checked = radio === match;
+    });
+
+    const label = discoverRoot.querySelector("#language-dropdown-label");
+
+    if (label) {
+        label.textContent = match.dataset.label || match.value;
+    }
+}
+
+function setDiscoverLanguage(language) {
+    discoverLanguage = language;
+
+    syncLanguageDropdown(language);
+    loadDiscoverCatalog();
+
+    if (language !== "All") {
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        discoverRoot.querySelector("#catalog-heading")?.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "start"
+        });
+    }
+}
+
+function setupDiscoverDropdown(container, button, list, onChange) {
+    if (!container || !button || !list) {
+        return;
+    }
+
+    let closeTimer = 0;
+
+    const setOpen = open => {
+        window.clearTimeout(closeTimer);
+
+        if (open) {
+            container.classList.remove("is-closing");
+            list.hidden = false;
+            button.setAttribute("aria-expanded", "true");
+            container.classList.add("open");
+            return;
+        }
+
+        button.setAttribute("aria-expanded", "false");
+        container.classList.remove("open");
+
+        if (list.hidden) {
+            return;
+        }
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            container.classList.remove("is-closing");
+            list.hidden = true;
+            return;
+        }
+
+        container.classList.add("is-closing");
+        closeTimer = window.setTimeout(() => {
+            container.classList.remove("is-closing");
+            list.hidden = true;
+        }, 170);
+    };
+
+    button.addEventListener("click", () => {
+        setOpen(list.hidden);
+    });
+
+    list.addEventListener("change", event => {
+        if (!(event.target instanceof HTMLInputElement)) {
+            return;
+        }
+
+        onChange(event.target.value);
+        setOpen(false);
+        button.focus();
+    });
+
+    container.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            setOpen(false);
+            button.focus();
+        }
+    });
+
+    document.addEventListener("pointerdown", event => {
+        if (!list.hidden && !container.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+}
+
 function initDiscoverView() {
     if (discoverBooted || !discoverRoot || !discoverGrid) {
         return;
@@ -2224,74 +2768,25 @@ function initDiscoverView() {
         });
     });
 
-    const genreDropdown = discoverRoot.querySelector("[data-genre-dropdown]");
-    const genreButton = discoverRoot.querySelector("#genre-dropdown-button");
-    const genreList = discoverRoot.querySelector("#genre-dropdown-list");
-    let genreCloseTimer = 0;
-
-    const setGenreDropdownOpen = open => {
-        if (!genreButton || !genreList) {
-            return;
-        }
-
-        window.clearTimeout(genreCloseTimer);
-
-        if (open) {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = false;
-            genreButton.setAttribute("aria-expanded", "true");
-            genreDropdown?.classList.add("open");
-            return;
-        }
-
-        genreButton.setAttribute("aria-expanded", "false");
-        genreDropdown?.classList.remove("open");
-
-        if (genreList.hidden) {
-            return;
-        }
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = true;
-            return;
-        }
-
-        // Let the M3 exit curve finish before display:none.
-        genreDropdown?.classList.add("is-closing");
-        genreCloseTimer = window.setTimeout(() => {
-            genreDropdown?.classList.remove("is-closing");
-            genreList.hidden = true;
-        }, 170);
-    };
-
-    genreButton?.addEventListener("click", () => {
-        setGenreDropdownOpen(genreList.hidden);
-    });
-
-    genreList?.addEventListener("change", event => {
-        setDiscoverGenre(event.target.value);
-        setGenreDropdownOpen(false);
-        genreButton?.focus();
-    });
-
-    genreDropdown?.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            setGenreDropdownOpen(false);
-            genreButton?.focus();
-        }
-    });
-
-    document.addEventListener("pointerdown", event => {
-        if (genreList && !genreList.hidden && !genreDropdown?.contains(event.target)) {
-            setGenreDropdownOpen(false);
-        }
-    });
+    setupDiscoverDropdown(
+        discoverRoot.querySelector("[data-genre-dropdown]"),
+        discoverRoot.querySelector("#genre-dropdown-button"),
+        discoverRoot.querySelector("#genre-dropdown-list"),
+        setDiscoverGenre
+    );
+    setupDiscoverDropdown(
+        discoverRoot.querySelector("[data-language-dropdown]"),
+        discoverRoot.querySelector("#language-dropdown-button"),
+        discoverRoot.querySelector("#language-dropdown-list"),
+        setDiscoverLanguage
+    );
 
     syncGenreDropdown(discoverGenre);
+    syncLanguageDropdown(discoverLanguage);
 
     discoverRoot.querySelector("#reset-filters")?.addEventListener("click", () => {
         discoverType = "All";
+        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -2299,11 +2794,13 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
+        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("All");
     });
 
     discoverRoot.querySelector("#spotlight-browse")?.addEventListener("click", () => {
         discoverType = "All";
+        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -2311,45 +2808,12 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
+        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("Sci-Fi");
     });
 
     loadDiscoverSpotlight();
     loadDiscoverCatalog();
-}
-
-// Settings & Profile views: prototype-only feedback announcer.
-// Future localStorage persistence hooks in here.
-const spFeedback = document.querySelector("#sp-feedback");
-
-function announceSettingsFeedback(message) {
-    if (!spFeedback) {
-        return;
-    }
-
-    spFeedback.textContent = message;
-    spFeedback.hidden = false;
-}
-
-document.querySelectorAll("[data-demo-message]").forEach(button => {
-    button.addEventListener("click", () => {
-        announceSettingsFeedback(button.dataset.demoMessage);
-    });
-});
-
-const spSettingsForm = document.querySelector("#sp-settings-form");
-
-if (spSettingsForm) {
-    spSettingsForm.addEventListener("submit", event => {
-        event.preventDefault();
-        announceSettingsFeedback("Preview only — your changes have not been saved.");
-    });
-
-    spSettingsForm.addEventListener("reset", () => {
-        window.setTimeout(() => {
-            announceSettingsFeedback("Preferences reset to the prototype defaults.");
-        }, 0);
-    });
 }
 
 // Keep artwork in step with the viewport class: crossing the mobile
