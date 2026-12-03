@@ -1073,10 +1073,14 @@ function renderFeaturedMovie(movie, featuredConfig) {
         : movie.episode_run_time?.[0];
     const runtimeText = formatRuntime(runtimeMinutes);
     const runtimeElement = document.querySelector("#featured-runtime");
+    const runtimeSeparator = document.querySelector("#featured-runtime-separator");
 
     if (runtimeElement) {
-        runtimeElement.textContent = runtimeText ? `• ${runtimeText}` : "";
+        runtimeElement.textContent = runtimeText || "";
         runtimeElement.hidden = !runtimeText;
+    }
+    if (runtimeSeparator) {
+        runtimeSeparator.hidden = !runtimeText;
     }
 
     document.querySelector("#featured-synopsis").textContent =
