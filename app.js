@@ -2270,8 +2270,6 @@ function syncMovieBrowseControls() {
     discoverRoot.querySelector("#catalog-heading").textContent = searching
         ? "Search results"
         : "Browse";
-    discoverRoot.querySelector("#search-filter-note").hidden = !searching;
-
     renderMovieBrowseChips();
 }
 
@@ -2506,11 +2504,6 @@ async function loadMovieBrowseResults() {
                 ? "Try another title or adjust the filters. Search filters apply to each page of title matches."
                 : "Try changing your filters to find movies.";
 
-        if (movieBrowseState.query) {
-            discoverRoot.querySelector("#search-filter-note").hidden = false;
-        } else {
-            discoverRoot.querySelector("#search-filter-note").hidden = true;
-        }
     } catch (error) {
         if (requestId !== movieBrowseRequestId) {
             return;
