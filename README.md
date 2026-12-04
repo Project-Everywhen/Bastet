@@ -35,6 +35,8 @@ The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback pr
 
 Movie and TV poster cards open `movie.html` with the selected TMDB ID and media type. The details page requests the title, title images/logos, credits, videos, recommendations, and release ratings together through the shared TMDB client. A matching title logo is shown in the hero when TMDB provides one; the text title remains as a fallback. Watchlist actions use the same `storage.js` contract as the rest of the app. Full-title playback is not available in this prototype, so the Play control is intentionally disabled; available YouTube trailers can be previewed from the page.
 
+Cast and director links open `person.html` with TMDB biography, profile, and combined film/TV credits. The person page shows popular and recent credits as poster carousels linking back to the corresponding movie or TV details.
+
 ## How the image loading works
 
 - `/{mediaType}/{id}?append_to_response=images&include_image_language=en,null` (i.e. `/movie/{id}` or `/tv/{id}`) returns title metadata together with its image arrays.

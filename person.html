@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080909">
+  <meta name="description" content="Explore a person's biography and filmography on Bastet.">
+  <link rel="icon" type="image/x-icon" href="assets/images/bastet-logo.svg">
+  <title>Person details — Bastet</title>
+  <link rel="preconnect" href="https://api.themoviedb.org">
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,favorite,home,movie,person,search,settings&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="person-details.css">
+  <script type="module" src="person-details.js"></script>
+</head>
+<body class="person-page">
+  <aside class="sidebar">
+    <a class="brand-mark" href="index.html#home" aria-label="Bastet home">
+      <img src="assets/images/bastet-logo.svg" alt="" class="brand-logo">
+    </a>
+    <nav class="nav-icons" aria-label="Main navigation">
+      <a href="index.html#home" aria-label="Home" title="Home">
+        <span class="material-symbols-rounded" aria-hidden="true">home</span>
+        <span class="nav-label" aria-hidden="true">Home</span>
+      </a>
+      <a href="index.html#search" aria-label="Search" title="Search">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        <span class="nav-label" aria-hidden="true">Search</span>
+      </a>
+      <a href="index.html#library" aria-label="Library" title="Library">
+        <span class="material-symbols-rounded" aria-hidden="true">favorite</span>
+        <span class="nav-label" aria-hidden="true">Library</span>
+      </a>
+    </nav>
+    <div class="nav-icons-bottom">
+      <a href="index.html#settings" aria-label="Settings" title="Settings">
+        <span class="material-symbols-rounded" aria-hidden="true">settings</span>
+        <span class="nav-label" aria-hidden="true">Settings</span>
+      </a>
+      <a href="index.html#profile" aria-label="Profile" title="Profile">
+        <span class="material-symbols-rounded" aria-hidden="true">account_circle</span>
+        <span class="nav-label" aria-hidden="true">Profile</span>
+      </a>
+    </div>
+  </aside>
+
+  <main class="page-content person-page-content">
+    <a id="person-back" class="person-back" href="index.html#home" aria-label="Back" title="Back">
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+    </a>
+
+    <div id="person-loading" class="person-loading" role="status" aria-live="polite">
+      <div class="person-loading-profile">
+        <span class="person-skeleton person-skeleton-photo"></span>
+        <span class="person-skeleton person-skeleton-name"></span>
+        <span class="person-skeleton person-skeleton-line"></span>
+        <span class="person-skeleton person-skeleton-line"></span>
+        <span class="person-skeleton person-skeleton-copy"></span>
+        <span class="person-skeleton person-skeleton-copy"></span>
+      </div>
+      <div class="person-loading-content">
+        <span class="person-skeleton person-skeleton-heading"></span>
+        <span class="person-skeleton person-skeleton-posters"></span>
+        <span class="person-skeleton person-skeleton-heading"></span>
+        <span class="person-skeleton person-skeleton-posters"></span>
+      </div>
+      <span class="person-sr-only">Loading person details…</span>
+    </div>
+
+    <section id="person-error" class="person-error" role="alert" hidden>
+      <span class="material-symbols-rounded" aria-hidden="true">person</span>
+      <h1>We couldn’t load this person</h1>
+      <p id="person-error-message">Check your connection and try again.</p>
+      <div class="person-error-actions">
+        <button id="person-retry" type="button">Try again</button>
+        <a href="index.html#home">Back to discover</a>
+      </div>
+    </section>
+
+    <article id="person-detail" class="person-layout" hidden>
+      <aside class="person-profile">
+        <div class="person-photo-wrap">
+          <img id="person-photo" alt="" hidden>
+          <span id="person-photo-fallback" class="material-symbols-rounded" aria-hidden="true">person</span>
+        </div>
+        <h1 id="person-name" class="person-name"></h1>
+
+        <dl class="person-facts">
+          <div id="person-born-row" class="person-fact" hidden>
+            <dt>Born</dt>
+            <dd id="person-born"></dd>
+          </div>
+          <div id="person-place-row" class="person-fact" hidden>
+            <dt>Place of birth</dt>
+            <dd id="person-place"></dd>
+          </div>
+          <div id="person-credits-row" class="person-fact">
+            <dt>Credits</dt>
+            <dd id="person-credits-count"></dd>
+          </div>
+        </dl>
+
+        <section class="person-biography" aria-labelledby="person-biography-heading">
+          <h2 id="person-biography-heading">Biography</h2>
+          <p id="person-biography"></p>
+        </section>
+      </aside>
+
+      <div class="person-content">
+        <section class="person-section" aria-labelledby="person-popular-heading">
+          <h2 id="person-popular-heading">Popular</h2>
+          <div id="person-popular" class="person-carousel" aria-label="Popular titles"></div>
+          <p id="person-popular-empty" class="person-empty" hidden>No titles are available.</p>
+        </section>
+        <section class="person-section" aria-labelledby="person-latest-heading">
+          <h2 id="person-latest-heading">Latest</h2>
+          <div id="person-latest" class="person-carousel" aria-label="Latest titles"></div>
+          <p id="person-latest-empty" class="person-empty" hidden>No titles are available.</p>
+        </section>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

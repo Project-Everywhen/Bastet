@@ -3,11 +3,11 @@ import {
     addToWatchlist,
     getWatchlist,
     removeFromWatchlist,
-    getPreferences,
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
-import { getLanguage, setLanguage, t } from "./localization.js";
+import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
+import { applyStoredPreferences } from "./page-preferences.js";
 
 const params = new URLSearchParams(window.location.search);
 const mediaId = Number(params.get("id"));
@@ -61,56 +61,28 @@ const elements = {
 let movie = null;
 let videos = [];
 
-function applyStoredPreferences() {
-    const preferences = getPreferences();
-
-    if (!preferences) {
-        return;
-    }
-
-    const themes = ["white", "crimson", "ocean", "violet", "emerald", "amber", "rose", "custom"];
-
-    if (themes.includes(preferences.theme)) {
-        document.documentElement.dataset.theme = preferences.theme;
-    }
-
-    const customAccent = typeof preferences.customTheme === "string" &&
-        /^#[\da-f]{6}$/i.test(preferences.customTheme)
-        ? preferences.customTheme
-        : "";
-
-    if (customAccent) {
-        const channels = customAccent.slice(1).match(/.{2}/g).map(value =>
-            Number.parseInt(value, 16) / 255
-        );
-        const luminance = channels
-            .map(channel => channel <= 0.04045
-                ? channel / 12.92
-                : ((channel + 0.055) / 1.055) ** 2.4)
-            .reduce((sum, channel, index) =>
-                sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-        const darkInkContrast = (luminance + 0.05) / 0.05;
-        const lightInkContrast = 1.05 / (luminance + 0.05);
-        const ink = darkInkContrast >= lightInkContrast ? "#111111" : "#ffffff";
-        const hoverMix = ink === "#111111" ? "#000000" : "#ffffff";
-        const root = document.documentElement;
-
-        root.style.setProperty("--custom-accent", customAccent);
-        root.style.setProperty("--custom-accent-ink", ink);
-        root.style.setProperty(
-            "--custom-accent-hover",
-            `color-mix(in srgb, ${customAccent} 84%, ${hoverMix})`
-        );
-        root.style.setProperty("--custom-active-icon-accent", customAccent);
-    }
-
-    setLanguage(preferences.language);
-}
-
 applyStoredPreferences();
 
 function mediaTitle(item) {
     return item?.title || item?.name || t("Untitled");
+}
+
+function personDetailsUrl(personId) {
+    const id = Number(personId);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return "";
+    }
+
+    const url = new URL("person.html", window.location.href);
+    url.searchParams.set("id", String(id));
+
+    if (validRequest) {
+        url.searchParams.set("fromId", String(mediaId));
+        url.searchParams.set("fromType", mediaType);
+    }
+
+    return url.href;
 }
 
 function displayDate(value, options = {}) {
@@ -370,7 +342,22 @@ function renderCast(credits) {
         const role = document.createElement("span");
         role.className = "md-person-role";
         role.textContent = person.character || person.job || person.department || "";
-        item.append(art, name, role);
+        const personUrl = personDetailsUrl(person.id);
+
+        if (personUrl) {
+            const link = document.createElement("a");
+            link.className = "md-person-link";
+            link.href = personUrl;
+            link.setAttribute(
+                "aria-label",
+                t("View details for {title}", { title: person.name || t("Unknown") })
+            );
+            link.append(art, name, role);
+            item.append(link);
+        } else {
+            item.append(art, name, role);
+        }
+
         elements.cast.append(item);
     });
 }
