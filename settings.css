@@ -36,7 +36,7 @@
 .sp-scope a:focus-visible,
 .sp-scope input:focus-visible,
 .sp-scope select:focus-visible {
-  outline: 2px solid var(--text-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
@@ -277,11 +277,11 @@
   background: rgba(var(--frost-rgb), .025);
 }
 .sp-scope .sp-theme-choice:has(input:checked) {
-  border-color: rgba(var(--frost-rgb), .58);
-  background: rgba(var(--frost-rgb), .045);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised));
 }
 .sp-scope .sp-theme-choice:has(input:focus-visible) {
-  outline: 2px solid var(--text-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .sp-scope .sp-theme-radio {
@@ -478,7 +478,7 @@
 }
 .sp-scope .sp-theme-swatch-option:hover { transform: scale(1.08); }
 .sp-scope .sp-theme-swatch-option[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--text-primary), inset 0 0 0 1px rgba(var(--frost-rgb), .16);
+  box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent), inset 0 0 0 1px rgba(var(--frost-rgb), .16);
 }
 
 .sp-scope .sp-theme-sliders { display: grid; gap: 18px; }
@@ -527,7 +527,7 @@
 }
 .sp-scope .sp-theme-range:focus-visible {
   border-radius: 999px;
-  outline: 2px solid var(--text-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 

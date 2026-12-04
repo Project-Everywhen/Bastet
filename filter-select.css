@@ -32,7 +32,7 @@
 }
 
 .filter-select.is-open .filter-select-trigger {
-  border-color: var(--line-frost-strong);
+  border-color: var(--accent);
 }
 
 .filter-select.is-disabled .filter-select-trigger {
@@ -112,7 +112,8 @@
 }
 
 .filter-select-option[aria-selected="true"] {
-  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface-control));
+  color: var(--accent);
 }
 
 .filter-select-option-label {
@@ -132,6 +133,7 @@
 }
 
 .filter-select-option[aria-selected="true"] .filter-select-check {
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -145,7 +147,7 @@
 }
 
 .filter-select-trigger:focus-visible {
-  outline: 2px solid var(--text-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
