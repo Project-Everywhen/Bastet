@@ -11,11 +11,12 @@
   <link rel="preconnect" href="https://image.tmdb.org">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,close,error,favorite,home,more_horiz,person,play_arrow,search,settings,star&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,arrow_drop_down,check,close,error,favorite,home,more_horiz,person,play_arrow,search,settings,star&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="movie-details.css">
+  <link rel="stylesheet" href="filter-select.css">
   <script type="module" src="movie-details.js"></script>
 </head>
 <body class="md-page">
@@ -131,10 +132,10 @@
         <section class="md-section" aria-labelledby="md-trailers-heading">
           <div class="md-section-heading">
             <h2 id="md-trailers-heading">Trailers</h2>
-            <label id="md-video-filter-wrap" class="md-video-filter" hidden>
-              <span class="md-sr-only">Filter videos by type</span>
-              <select id="md-video-filter" aria-label="Filter videos by type"></select>
-            </label>
+            <div id="md-video-filter-wrap" class="md-video-filter" hidden>
+              <label class="md-sr-only" for="md-video-filter">Filter videos by type</label>
+              <select id="md-video-filter"></select>
+            </div>
           </div>
           <div id="md-trailers" class="md-trailers" tabindex="0" aria-labelledby="md-trailers-heading"></div>
           <p id="md-trailers-empty" class="md-empty" hidden>No trailers or videos are available.</p>

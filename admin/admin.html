@@ -12,10 +12,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_forward,bar_chart,check,check_circle,close,database,delete,edit,edit_note,error,filter_list,info,key,live_tv,lock,logout,mail,movie,open_in_new,refresh,search,search_off,space_dashboard,star,warning&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_drop_down,arrow_forward,bar_chart,check,check_circle,close,database,delete,edit,edit_note,error,filter_list,info,key,live_tv,lock,logout,mail,movie,open_in_new,refresh,search,search_off,space_dashboard,star,warning&display=block">
 
     <link rel="stylesheet" href="../styles.css">
     <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="../filter-select.css">
     <script type="module" src="admin.js"></script>
 </head>
 <body class="admin-body">
@@ -304,15 +305,15 @@
                                     <span class="material-symbols-rounded" aria-hidden="true">close</span>
                                 </button>
                             </div>
-                            <label class="admin-filter">
-                                <span class="admin-sr-only">Filter by status</span>
+                            <div class="admin-filter">
+                                <label class="admin-sr-only" for="status-filter">Filter by status</label>
                                 <select id="status-filter">
                                     <option value="all">All statuses</option>
                                     <option value="published">Published</option>
                                     <option value="review">In review</option>
                                     <option value="draft">Draft</option>
                                 </select>
-                            </label>
+                            </div>
                         </div>
                     </div>
 

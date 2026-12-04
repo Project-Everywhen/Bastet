@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="library.css?v=1.0">
   <link rel="stylesheet" href="settings.css?v=2.9">
   <link rel="stylesheet" href="discover.css?v=2.7">
+  <link rel="stylesheet" href="filter-select.css?v=1.0">
   <link rel="stylesheet" href="authentication.css?v=1.4">
   <script type="module" src="app.js"></script>
   <script type="module" src="settings.js"></script>
@@ -233,15 +234,15 @@
                 </div>
                 <div class="filter-panel" id="filter-panel">
                     <div class="filter-control">
-                        <label for="filter-genre">Genre</label>
+                        <label id="filter-genre-label" for="filter-genre">Genre</label>
                         <select id="filter-genre"><option value="">All genres</option></select>
                     </div>
                     <div class="filter-control">
-                        <label for="filter-language">Original language</label>
+                        <label id="filter-language-label" for="filter-language">Original language</label>
                         <select id="filter-language"><option value="">All languages</option></select>
                     </div>
                     <div class="filter-control">
-                        <label for="filter-year">Release year</label>
+                        <label id="filter-year-label" for="filter-year">Release year</label>
                         <select id="filter-year"><option value="">Any year</option></select>
                     </div>
                     <div class="filter-control filter-rating-control">
@@ -249,7 +250,7 @@
                         <input id="filter-rating" type="range" min="0" max="10" step="0.5" value="0">
                     </div>
                     <div class="filter-control filter-sort-control">
-                        <label for="sort-order">Sort by</label>
+                        <label id="sort-order-label" for="sort-order">Sort by</label>
                         <select id="sort-order">
                             <option value="popularity.desc">Popularity • high to low</option>
                             <option value="popularity.asc">Popularity • low to high</option>
@@ -586,6 +587,14 @@
                     Authentication isn’t connected in this prototype, so no account will be created.
                 </p>
             </section>
+            <a class="sp-panel sp-menu-item sp-profile-settings-card" href="#settings">
+                <span class="sp-menu-icon material-symbols-rounded" aria-hidden="true">settings</span>
+                <span class="sp-menu-copy">
+                    <strong>Settings</strong>
+                    <small>Appearance, playback and language preferences.</small>
+                </span>
+                <span class="sp-menu-arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+            </a>
         </div>
     </section>
     <p class="library-feedback" id="library-feedback" role="status" aria-live="polite" hidden></p>

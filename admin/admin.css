@@ -1195,6 +1195,11 @@
     transition: border-color var(--motion-duration-short4) var(--motion-ease-standard);
 }
 
+.admin-app .admin-filter .filter-select {
+    width: max-content;
+    max-width: 100%;
+}
+
 .admin-app .admin-filter select:hover {
     border-color: rgba(var(--frost-rgb), 0.28);
 }
@@ -1882,6 +1887,10 @@
     }
 
     .admin-app .admin-filter select {
+        width: 100%;
+    }
+
+    .admin-app .admin-filter .filter-select {
         width: 100%;
     }
 }

@@ -10,6 +10,7 @@ import { imageUrl, tmdb } from "./tmdb.js";
 import { applyStoredPreferences } from "./page-preferences.js";
 import { initializeSidebarNavigation } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
+import { enhanceFilterSelect } from "./filter-select.js";
 
 const params = new URLSearchParams(window.location.search);
 const mediaId = Number(params.get("id"));
@@ -64,6 +65,8 @@ const elements = {
     trailerFrame: document.querySelector("#md-trailer-frame"),
     trailerClose: document.querySelector("#md-trailer-close")
 };
+
+const syncVideoFilter = enhanceFilterSelect(elements.videoFilter);
 
 let movie = null;
 let videos = [];
@@ -664,6 +667,7 @@ function renderDetails(details) {
         elements.videoFilterWrap.hidden = true;
         elements.videoFilter.value = "all";
     }
+    syncVideoFilter();
     renderVideos();
     setWatchlistState();
     elements.loading.hidden = true;

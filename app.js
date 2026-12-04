@@ -15,6 +15,7 @@ import {
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
+import { enhanceFilterSelect } from "./filter-select.js";
 import {
     initializeSidebarNavigation,
     resetSidebarNavigation
@@ -2114,6 +2115,7 @@ let movieLanguageNames = new Map();
 let movieLanguageRequest = null;
 let movieBrowseDebounce = 0;
 let filteredBrowseBooted = false;
+const filterSelectSyncers = new Map();
 
 function readMovieBrowseState() {
     const params = new URLSearchParams(window.location.search);
@@ -2253,16 +2255,23 @@ function loadMovieGenreOptions() {
 function syncMovieBrowseControls() {
     const input = document.querySelector("#search-input");
     const clearButton = document.querySelector("#search-clear");
+    const filterGenre = discoverRoot.querySelector("#filter-genre");
+    const filterLanguage = discoverRoot.querySelector("#filter-language");
+    const filterYear = discoverRoot.querySelector("#filter-year");
     const filterRating = discoverRoot.querySelector("#filter-rating");
     const searching = Boolean(movieBrowseState.query);
 
     input.value = movieBrowseState.query;
     clearButton.hidden = !movieBrowseState.query;
-    discoverRoot.querySelector("#filter-genre").value = movieBrowseState.genre;
-    discoverRoot.querySelector("#filter-language").value = movieBrowseState.language;
-    discoverRoot.querySelector("#filter-year").value = movieBrowseState.year;
+    filterGenre.value = movieBrowseState.genre;
+    filterLanguage.value = movieBrowseState.language;
+    filterYear.value = movieBrowseState.year;
     filterRating.value = String(movieBrowseState.rating);
-    discoverRoot.querySelector("#sort-order").value = movieBrowseState.sort;
+    const sort = discoverRoot.querySelector("#sort-order");
+    sort.value = movieBrowseState.sort;
+    for (const select of [filterGenre, filterLanguage, filterYear, sort]) {
+        filterSelectSyncers.get(select)?.();
+    }
     discoverRoot.querySelector("#rating-value").textContent = movieBrowseState.rating
         ? `${movieBrowseState.rating.toFixed(1)}+`
         : "Any";
@@ -2560,6 +2569,9 @@ function initFilteredDiscoverView() {
         addBrowseOption(year, String(releaseYear), String(releaseYear));
     }
     syncMovieBrowseControls();
+    for (const select of [genre, language, year, sort]) {
+        filterSelectSyncers.set(select, enhanceFilterSelect(select));
+    }
 
     const filterChanged = key => event => {
         updateMovieBrowseState({ [key]: event.currentTarget.value, page: 1 });

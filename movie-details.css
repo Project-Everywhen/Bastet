@@ -346,17 +346,7 @@
 .md-person-name { width: 100%; margin-top: 8px; overflow: hidden; color: var(--text-primary); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .md-person-role { width: 100%; margin-top: 2px; overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 
-.md-video-filter select {
-  max-width: 150px;
-  min-height: 34px;
-  padding: 0 30px 0 12px;
-  border: 1px solid var(--line-frost);
-  border-radius: 999px;
-  background: var(--surface-control);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 12px;
-}
+.md-video-filter .filter-select { width: 150px; max-width: 36vw; min-width: 120px; }
 .md-trailers { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 8px; overscroll-behavior-x: contain; scrollbar-width: none; }
 .md-trailer-card {
   width: clamp(220px, 28vw, 320px);

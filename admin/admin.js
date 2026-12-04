@@ -2,6 +2,7 @@
 // Demo authentication and sample data only. No backend, no real
 // credentials, and no claims of security. The catalogue persists in
 // localStorage; the signed-in flag lives in sessionStorage.
+import { enhanceFilterSelect } from "../filter-select.js";
 
 const DEMO_EMAIL = "admin@bastet.demo";
 const DEMO_PASSWORD = "bastet2026";
@@ -233,6 +234,8 @@ const dom = {
     toastIcon: document.getElementById("admin-toast-icon"),
     toastMessage: document.getElementById("admin-toast-message")
 };
+
+const selectSyncers = new Map();
 
 let catalogue = [];
 let editingId = null;
@@ -1003,7 +1006,9 @@ function renderMovieErrors(errors) {
             input.setAttribute("aria-invalid", "true");
 
             if (!firstInput) {
-                firstInput = input;
+                firstInput = input.matches("select.filter-select-native")
+                    ? input.parentElement.querySelector(".filter-select-trigger") || input
+                    : input;
             }
         }
 
@@ -1055,6 +1060,7 @@ function openMovieDialog(movie = null) {
         dom.movieSynopsis.value = movie.synopsis || "";
     }
 
+    selectSyncers.forEach(sync => sync());
     updateSynopsisCount();
     dom.movieDialog.showModal();
     syncModalState();
@@ -1389,6 +1395,10 @@ function bindConfirmDialog() {
 function init() {
     dom.movieYear.max = String(MAX_YEAR);
     dom.movieYear.placeholder = String(CURRENT_YEAR);
+
+    document
+        .querySelectorAll(".admin-filter select, .admin-field select")
+        .forEach(select => selectSyncers.set(select, enhanceFilterSelect(select)));
 
     catalogue = loadCatalogue();
 

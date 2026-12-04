@@ -9,6 +9,7 @@ import {
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { setLanguage, t } from "./localization.js";
+import { enhanceFilterSelect } from "./filter-select.js";
 
 const DEFAULT_THEME = "white";
 const DEFAULT_CUSTOM_THEME = "#ff4d8d";
@@ -59,6 +60,7 @@ const MAX_RECENT_THEMES = DEFAULT_RECENT_THEMES.length;
 const TOAST_EVENT = "bastet:toast";
 
 const settingsForm = document.querySelector("#sp-settings-form");
+const preferenceSelectSyncers = new Map();
 const customThemeInput = settingsForm?.elements.customTheme || null;
 const customThemeChoice = settingsForm?.querySelector('.sp-theme-choice[data-swatch="custom"]') || null;
 const themeDialog = document.querySelector("#sp-theme-dialog");
@@ -230,6 +232,7 @@ function applyPreferencesToForm(preferences) {
 
         if (control && isValidSelectValue(name, preferences[name])) {
             control.value = preferences[name];
+            preferenceSelectSyncers.get(control)?.();
         }
     });
 }
@@ -684,6 +687,10 @@ function savePreferences({ announceSuccess = false } = {}) {
 }
 
 if (settingsForm) {
+    settingsForm.querySelectorAll(".sp-field-grid select").forEach(select => {
+        preferenceSelectSyncers.set(select, enhanceFilterSelect(select));
+    });
+
     settingsForm.addEventListener("submit", event => {
         event.preventDefault();
         savePreferences();

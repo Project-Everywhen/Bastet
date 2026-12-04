@@ -287,6 +287,24 @@
   font-size: 12px;
 }
 
+.sp-scope .sp-menu-item.sp-profile-settings-card {
+  display: none;
+  max-width: 640px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-frost);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  transition:
+    background var(--motion-duration-short4) var(--motion-ease-standard),
+    border-color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.sp-scope .sp-profile-settings-card:hover {
+  border-color: var(--line-frost-strong);
+  background: var(--surface-control);
+}
+
 .login-dialog a:focus-visible,
 .login-dialog button:focus-visible {
   outline: 2px solid var(--text-primary);
@@ -321,7 +339,17 @@
   }
 }
 
+@media (max-width: 640px) {
+  .sp-scope .sp-menu-item.sp-profile-settings-card {
+    display: flex;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sp-scope .sp-profile-settings-card {
+    transition: none;
+  }
+
   .login-dialog[open],
   .login-dialog.is-closing,
   .login-dialog::backdrop,
