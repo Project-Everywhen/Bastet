@@ -2325,127 +2325,9 @@ window.addEventListener("hashchange", navigateToCurrentView);
 bindLibraryControls();
 navigateToCurrentView();
 
-// Live TMDB search for the #search view, reusing the shelf cards.
 const searchInput = document.querySelector("#search-input");
-const searchResults = document.querySelector("#search-results");
 const searchStatus = document.querySelector("#search-status");
 const searchClear = document.querySelector("#search-clear");
-
-let searchRequestId = 0;
-let searchDebounceTimer;
-
-async function runSearch(query) {
-    const trimmed = query.trim();
-    const browseSection = document.querySelector("#discover-browse");
-
-    if (!searchResults || !searchStatus) {
-        return;
-    }
-
-    if (!trimmed) {
-        searchResults.replaceChildren();
-        searchStatus.textContent = t("Type above to search TMDB.");
-
-        // Query cleared: bring the browse catalog back.
-        if (browseSection) {
-            browseSection.hidden = false;
-        }
-
-        return;
-    }
-
-    // Query present: hide the browse catalog to make room for results.
-    if (browseSection) {
-        browseSection.hidden = true;
-    }
-
-    const requestId = ++searchRequestId;
-
-    searchResults.replaceChildren();
-    searchStatus.textContent = t("Searching for “{query}”…", { query: trimmed });
-
-    try {
-        const data = await tmdb("/search/multi", {
-            query: trimmed,
-            language: TMDB_LANGUAGE,
-            page: 1,
-            include_adult: "false"
-        });
-
-        // Drop stale responses when typing fast.
-        if (requestId !== searchRequestId) {
-            return;
-        }
-
-        const matches = (data.results || [])
-            .filter(media =>
-                ["movie", "tv"].includes(media.media_type) &&
-                media.poster_path
-            )
-            .slice(0, 18);
-
-        if (matches.length === 0) {
-            searchStatus.textContent = t("No results for “{query}”.", { query: trimmed });
-            return;
-        }
-
-        const total = Number(data.total_results) || matches.length;
-
-        searchStatus.textContent = t(
-            total === 1
-                ? "Showing {shown} of {total} result for “{query}”."
-                : "Showing {shown} of {total} results for “{query}”.",
-            { shown: matches.length, total, query: trimmed }
-        );
-
-        matches.forEach(media => {
-            const card = createMediaCard(media);
-
-            searchResults.append(card);
-            fitCardTitle(card);
-        });
-    } catch (error) {
-        if (requestId !== searchRequestId) {
-            return;
-        }
-
-        console.error("Search failed:", error);
-        searchStatus.textContent = t("Unable to search right now. Try again.");
-    }
-}
-
-if (searchInput) {
-    searchInput.addEventListener("input", () => {
-        clearTimeout(searchDebounceTimer);
-
-        if (searchClear) {
-            searchClear.hidden = searchInput.value.length === 0;
-        }
-
-        searchDebounceTimer = setTimeout(() => {
-            runSearch(searchInput.value);
-        }, 350);
-    });
-
-    searchInput.addEventListener("keydown", event => {
-        if (event.key === "Escape" && searchInput.value) {
-            searchInput.value = "";
-            searchInput.dispatchEvent(new Event("input"));
-        }
-    });
-}
-
-if (searchClear) {
-    searchClear.addEventListener("click", () => {
-        if (!searchInput) {
-            return;
-        }
-
-        searchInput.value = "";
-        searchInput.dispatchEvent(new Event("input"));
-        searchInput.focus();
-    });
-}
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
 // mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
@@ -2453,83 +2335,58 @@ if (searchClear) {
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
 
-const DISCOVER_MOVIE_GENRES = {
-    Action: 28,
-    Adventure: 12,
-    Animation: 16,
-    Comedy: 35,
-    Drama: 18,
-    Fantasy: 14,
-    Mystery: 9648,
-    "Sci-Fi": 878,
-    Thriller: 53
-};
-
-// TV genre list differs: combined entries share one id, and Thriller has
-// no TV equivalent, so Crime (80) stands in as the closest mood.
-const DISCOVER_TV_GENRES = {
-    Action: 10759,
-    Adventure: 10759,
-    Animation: 16,
-    Comedy: 35,
-    Drama: 18,
-    Fantasy: 10765,
-    Mystery: 9648,
-    "Sci-Fi": 10765,
-    Thriller: 80
-};
-
 let discoverBooted = false;
-let discoverType = "All";
-let discoverGenre = "All";
-let discoverLanguage = "All";
-let discoverRequestId = 0;
 let discoverGenreNames = null;
+let discoverGenreNamesPromise = null;
+let movieBrowseGenreNames = new Map();
 
 function discoverGenreName(id) {
     return discoverGenreNames?.get(Number(id)) || "";
 }
 
 async function loadDiscoverGenreNames() {
-    if (discoverGenreNames) {
-        return discoverGenreNames;
+    if (discoverGenreNamesPromise) {
+        return discoverGenreNamesPromise;
     }
 
     discoverGenreNames = new Map();
+    discoverGenreNamesPromise = (async () => {
+        try {
+            const movies = await tmdb("/genre/movie/list", { language: TMDB_LANGUAGE });
 
-    try {
-        const [movies, shows] = await Promise.all([
-            tmdb("/genre/movie/list", { language: TMDB_LANGUAGE }),
-            tmdb("/genre/tv/list", { language: TMDB_LANGUAGE })
-        ]);
-
-        for (const genre of [...(movies.genres || []), ...(shows.genres || [])]) {
-            if (!discoverGenreNames.has(genre.id)) {
-                discoverGenreNames.set(genre.id, genre.name);
+            movieBrowseGenreNames = new Map(
+                (movies.genres || [])
+                    .filter(genre => Number.isInteger(Number(genre.id)) && genre.name)
+                    .map(genre => [Number(genre.id), String(genre.name)])
+            );
+            for (const genre of movies.genres || []) {
+                if (!discoverGenreNames.has(genre.id)) {
+                    discoverGenreNames.set(genre.id, genre.name);
+                }
             }
+        } catch (error) {
+            console.error("Could not load TMDB genre names:", error);
         }
-    } catch (error) {
-        console.error("Could not load TMDB genre names:", error);
-    }
 
-    return discoverGenreNames;
+        return discoverGenreNames;
+    })();
+
+    return discoverGenreNamesPromise;
 }
 
 function createDiscoverCard(media) {
-    const isMovie = (media.media_type || "movie") !== "tv";
-    const typeLabel = isMovie ? "Movie" : "TV Show";
-    const title = media.title || media.name || "Untitled";
-    const releaseDate = media.release_date || media.first_air_date || "";
+    const typeLabel = "Movie";
+    const title = media.title || "Untitled";
+    const releaseDate = media.release_date || "";
     const year = releaseDate.slice(0, 4) || "—";
-    const rating = Number(media.vote_average || 0).toFixed(1);
-    const genreName =
-        discoverGenreName(media.genre_ids?.[0]) ||
-        (discoverGenre !== "All" ? discoverGenre : typeLabel);
+    const rawRating = Number(media.vote_average);
+    const rating = Number.isFinite(rawRating) && rawRating > 0
+        ? rawRating.toFixed(1)
+        : "Unrated";
+    const genreName = discoverGenreName(media.genre_ids?.[0]) || typeLabel;
 
     const card = document.createElement("article");
     card.className = "movie-card";
-    card.dataset.type = typeLabel;
-    card.dataset.genre = genreName;
     card.dataset.title = title;
 
     const posterWrap = document.createElement("div");
@@ -2555,7 +2412,12 @@ function createDiscoverCard(media) {
 
     const ratingBadge = document.createElement("span");
     ratingBadge.className = "rating";
-    ratingBadge.append(createStarIcon(), ` ${rating}`);
+    if (rating === "Unrated") {
+        ratingBadge.textContent = rating;
+        ratingBadge.setAttribute("aria-label", "Not rated");
+    } else {
+        ratingBadge.append(createStarIcon(), ` ${rating}`);
+    }
 
     const metadata = document.createElement("p");
     metadata.textContent = `${year} • ${t(typeLabel)} `;
@@ -2570,86 +2432,6 @@ function createDiscoverCard(media) {
     card.append(posterWrap, info);
 
     return card;
-}
-
-async function loadDiscoverCatalog() {
-    const count = discoverRoot.querySelector("#result-count");
-    const empty = discoverRoot.querySelector("#empty-state");
-
-    if (!discoverGrid || !count || !empty) {
-        return;
-    }
-
-    const requestId = ++discoverRequestId;
-
-    discoverGrid.replaceChildren();
-    empty.hidden = true;
-    count.textContent = t("Loading…");
-
-    await loadDiscoverGenreNames();
-
-    // Stale filter pass: a newer request already took over.
-    if (requestId !== discoverRequestId) {
-        return;
-    }
-
-    const baseParams = { language: TMDB_LANGUAGE, page: 1, include_adult: "false" };
-
-    const discoverEndpoint = (mediaType, genreId) => tmdb(`/discover/${mediaType}`, {
-        ...baseParams,
-        sort_by: "popularity.desc",
-        ...(genreId ? { with_genres: genreId } : {}),
-        ...(discoverLanguage !== "All"
-            ? { with_original_language: discoverLanguage }
-            : {})
-    }).then(data => (data.results || []).map(media => ({ ...media, media_type: mediaType === "movie" ? "movie" : "tv" })));
-
-    try {
-        let items = [];
-
-        if (discoverType === "Movie") {
-            items = await discoverEndpoint("movie", DISCOVER_MOVIE_GENRES[discoverGenre]);
-        } else if (discoverType === "TV Show") {
-            items = await discoverEndpoint("tv", DISCOVER_TV_GENRES[discoverGenre]);
-        } else if (discoverGenre === "All" && discoverLanguage === "All") {
-            const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
-            items = (data.results || []).filter(media =>
-                ["movie", "tv"].includes(media.media_type)
-            );
-        } else {
-            const [movies, shows] = await Promise.all([
-                discoverEndpoint("movie", DISCOVER_MOVIE_GENRES[discoverGenre]),
-                discoverEndpoint("tv", DISCOVER_TV_GENRES[discoverGenre])
-            ]);
-            items = [...movies, ...shows].sort(
-                (a, b) => (b.popularity || 0) - (a.popularity || 0)
-            );
-        }
-
-        if (requestId !== discoverRequestId) {
-            return;
-        }
-
-        const cards = items
-            .filter(media => media.poster_path)
-            .slice(0, 18);
-
-        cards.forEach((media, index) => {
-            const card = createDiscoverCard(media);
-            card.style.animationDelay = `${index * 35}ms`;
-            discoverGrid.append(card);
-        });
-
-        count.textContent = `${cards.length} ${t(cards.length === 1 ? "title" : "titles")}`;
-        empty.hidden = cards.length !== 0;
-    } catch (error) {
-        if (requestId !== discoverRequestId) {
-            return;
-        }
-
-        console.error("Could not load the discover catalog:", error);
-        count.textContent = t("Unable to load titles right now.");
-    }
 }
 
 // Remembered so a viewport-class change can swap the spotlight
@@ -2762,212 +2544,595 @@ async function loadDiscoverSpotlight() {
     }
 }
 
-function syncGenreDropdown(genre) {
-    const radios = discoverRoot.querySelectorAll(
-        '#genre-dropdown-list input[type="radio"]'
-    );
-    const match = [...radios].find(radio => radio.value === genre);
-
-    if (!match) {
-        return;
-    }
-
-    radios.forEach(radio => {
-        radio.checked = radio === match;
-    });
-
-    const label = discoverRoot.querySelector("#genre-dropdown-label");
-
-    if (label) {
-        label.textContent = match.dataset.label || match.value;
-    }
-}
-
-function setDiscoverGenre(genre) {
-    discoverGenre = genre;
-
-    syncGenreDropdown(genre);
-
-    loadDiscoverCatalog();
-
-    if (genre !== "All") {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        discoverRoot.querySelector("#catalog-heading")?.scrollIntoView({
-            behavior: reduceMotion ? "auto" : "smooth",
-            block: "start"
-        });
-    }
-}
-
-function syncLanguageDropdown(language) {
-    const radios = discoverRoot.querySelectorAll(
-        '#language-dropdown-list input[type="radio"]'
-    );
-    const match = [...radios].find(radio => radio.value === language);
-
-    if (!match) {
-        return;
-    }
-
-    radios.forEach(radio => {
-        radio.checked = radio === match;
-    });
-
-    const label = discoverRoot.querySelector("#language-dropdown-label");
-
-    if (label) {
-        label.textContent = match.dataset.label || match.value;
-    }
-}
-
-function setDiscoverLanguage(language) {
-    discoverLanguage = language;
-
-    syncLanguageDropdown(language);
-    loadDiscoverCatalog();
-
-    if (language !== "All") {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        discoverRoot.querySelector("#catalog-heading")?.scrollIntoView({
-            behavior: reduceMotion ? "auto" : "smooth",
-            block: "start"
-        });
-    }
-}
-
-function setupDiscoverDropdown(container, button, list, onChange) {
-    if (!container || !button || !list) {
-        return;
-    }
-
-    let closeTimer = 0;
-
-    const setOpen = open => {
-        window.clearTimeout(closeTimer);
-
-        if (open) {
-            container.classList.remove("is-closing");
-            list.hidden = false;
-            button.setAttribute("aria-expanded", "true");
-            container.classList.add("open");
-            return;
-        }
-
-        button.setAttribute("aria-expanded", "false");
-        container.classList.remove("open");
-
-        if (list.hidden) {
-            return;
-        }
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            container.classList.remove("is-closing");
-            list.hidden = true;
-            return;
-        }
-
-        container.classList.add("is-closing");
-        closeTimer = window.setTimeout(() => {
-            container.classList.remove("is-closing");
-            list.hidden = true;
-        }, 170);
-    };
-
-    button.addEventListener("click", () => {
-        setOpen(list.hidden);
-    });
-
-    list.addEventListener("change", event => {
-        if (!(event.target instanceof HTMLInputElement)) {
-            return;
-        }
-
-        onChange(event.target.value);
-        setOpen(false);
-        button.focus();
-    });
-
-    container.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            setOpen(false);
-            button.focus();
-        }
-    });
-
-    document.addEventListener("pointerdown", event => {
-        if (!list.hidden && !container.contains(event.target)) {
-            setOpen(false);
-        }
-    });
-}
-
 function initDiscoverView() {
     if (discoverBooted || !discoverRoot || !discoverGrid) {
         return;
     }
 
     discoverBooted = true;
+    initFilteredDiscoverView();
+}
 
-    discoverRoot.querySelectorAll(".type-tab").forEach(button => {
-        button.addEventListener("click", () => {
-            discoverType = button.dataset.type;
+const DEFAULT_MOVIE_BROWSE_STATE = Object.freeze({
+    query: "",
+    genre: "",
+    language: "",
+    year: "",
+    rating: 0,
+    sort: "popularity.desc",
+    page: 1
+});
+const MOVIE_BROWSE_SORTS = new Set([
+    "popularity.desc",
+    "popularity.asc",
+    "vote_average.desc",
+    "vote_average.asc",
+    "primary_release_date.desc",
+    "primary_release_date.asc",
+    "title.asc",
+    "title.desc"
+]);
+const movieBrowseCache = new Map();
+let movieBrowseState = readMovieBrowseState();
+let movieBrowseRequestId = 0;
+let movieLanguageNames = new Map();
+let movieLanguageRequest = null;
+let movieBrowseDebounce = 0;
+let filteredBrowseBooted = false;
 
-            discoverRoot.querySelectorAll(".type-tab").forEach(tab => {
-                const selected = tab === button;
-                tab.classList.toggle("is-active", selected);
-                tab.setAttribute("aria-pressed", String(selected));
+function readMovieBrowseState() {
+    const params = new URLSearchParams(window.location.search);
+    const currentYear = new Date().getFullYear();
+    const year = Number(params.get("year"));
+    const rating = Number(params.get("rating"));
+    const page = Number(params.get("page"));
+    const sort = params.get("sort") || DEFAULT_MOVIE_BROWSE_STATE.sort;
+    const genre = params.get("genre") || "";
+    const language = params.get("language") || "";
+
+    return {
+        query: (params.get("q") || "").trim().slice(0, 200),
+        genre: /^\d+$/.test(genre) ? genre : "",
+        language: /^[a-z]{2}$/.test(language) ? language : "",
+        year: Number.isInteger(year) && year >= 1900 && year <= currentYear
+            ? String(year)
+            : "",
+        rating: Number.isFinite(rating) && rating >= 0 && rating <= 10
+            ? Math.round(rating * 2) / 2
+            : 0,
+        sort: MOVIE_BROWSE_SORTS.has(sort) ? sort : DEFAULT_MOVIE_BROWSE_STATE.sort,
+        page: Number.isInteger(page) && page >= 1 ? Math.min(page, 500) : 1
+    };
+}
+
+function writeMovieBrowseUrl(replace = false) {
+    const url = new URL(window.location.href);
+    const values = {
+        q: movieBrowseState.query,
+        genre: movieBrowseState.genre,
+        language: movieBrowseState.language,
+        year: movieBrowseState.year,
+        rating: movieBrowseState.rating ? String(movieBrowseState.rating) : "",
+        sort: movieBrowseState.sort === DEFAULT_MOVIE_BROWSE_STATE.sort
+            ? ""
+            : movieBrowseState.sort,
+        page: movieBrowseState.page > 1 ? String(movieBrowseState.page) : ""
+    };
+
+    for (const [key, value] of Object.entries(values)) {
+        if (value) {
+            url.searchParams.set(key, value);
+        } else {
+            url.searchParams.delete(key);
+        }
+    }
+
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    if (nextUrl === `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        return;
+    }
+
+    window.history[replace ? "replaceState" : "pushState"](
+        window.history.state,
+        "",
+        nextUrl
+    );
+}
+
+function addBrowseOption(select, value, label) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+}
+
+async function loadMovieLanguageOptions() {
+    const select = discoverRoot.querySelector("#filter-language");
+
+    if (!movieLanguageRequest) {
+        movieLanguageRequest = tmdb("/configuration/languages")
+            .then(languages => {
+                const entries = Array.isArray(languages) ? languages : [];
+                movieLanguageNames = new Map(
+                    entries
+                        .filter(item => /^[a-z]{2}$/.test(item.iso_639_1 || ""))
+                        .map(item => [
+                            item.iso_639_1,
+                            String(item.english_name || item.name || item.iso_639_1)
+                        ])
+                        .sort((left, right) => left[1].localeCompare(right[1]))
+                );
+                select.replaceChildren();
+                addBrowseOption(select, "", "All languages");
+                for (const [code, name] of movieLanguageNames) {
+                    addBrowseOption(select, code, name);
+                }
+
+                if (
+                    movieBrowseState.language &&
+                    !movieLanguageNames.has(movieBrowseState.language)
+                ) {
+                    movieBrowseState = { ...movieBrowseState, language: "", page: 1 };
+                    writeMovieBrowseUrl(true);
+                }
+            })
+            .catch(error => {
+                console.error("Could not load TMDB language metadata:", error);
+                select.disabled = true;
+                select.replaceChildren();
+                addBrowseOption(select, "", "Languages unavailable");
             });
+    }
 
-            loadDiscoverCatalog();
+    return movieLanguageRequest;
+}
+
+function loadMovieGenreOptions() {
+    const select = discoverRoot.querySelector("#filter-genre");
+
+    return loadDiscoverGenreNames().then(() => {
+        select.replaceChildren();
+        addBrowseOption(select, "", "All genres");
+
+        if (movieBrowseGenreNames.size === 0) {
+            select.disabled = true;
+            select.replaceChildren();
+            addBrowseOption(select, "", "Genres unavailable");
+            return;
+        }
+
+        for (const [id, name] of movieBrowseGenreNames) {
+            addBrowseOption(select, String(id), name);
+        }
+
+        if (
+            movieBrowseState.genre &&
+            !movieBrowseGenreNames.has(Number(movieBrowseState.genre))
+        ) {
+            movieBrowseState = { ...movieBrowseState, genre: "", page: 1 };
+            writeMovieBrowseUrl(true);
+        }
+    });
+}
+
+function syncMovieBrowseControls() {
+    const input = document.querySelector("#search-input");
+    const clearButton = document.querySelector("#search-clear");
+    const filterRating = discoverRoot.querySelector("#filter-rating");
+    const searching = Boolean(movieBrowseState.query);
+
+    input.value = movieBrowseState.query;
+    clearButton.hidden = !movieBrowseState.query;
+    discoverRoot.querySelector("#filter-genre").value = movieBrowseState.genre;
+    discoverRoot.querySelector("#filter-language").value = movieBrowseState.language;
+    discoverRoot.querySelector("#filter-year").value = movieBrowseState.year;
+    filterRating.value = String(movieBrowseState.rating);
+    discoverRoot.querySelector("#sort-order").value = movieBrowseState.sort;
+    discoverRoot.querySelector("#rating-value").textContent = movieBrowseState.rating
+        ? `${movieBrowseState.rating.toFixed(1)}+`
+        : "Any";
+    discoverRoot.classList.toggle("is-searching", searching);
+    discoverRoot.querySelector("#catalog-heading").textContent = searching
+        ? "Search results"
+        : "Browse movies";
+    discoverRoot.querySelector("#search-filter-note").hidden = !searching;
+    searchStatus.hidden = !searching;
+    if (!searching) {
+        searchStatus.textContent = "";
+    }
+
+    renderMovieBrowseChips();
+}
+
+function renderMovieBrowseChips() {
+    const container = discoverRoot.querySelector("#active-filters");
+    const badge = discoverRoot.querySelector("#active-filter-count");
+    const clearAll = discoverRoot.querySelector("#clear-all-filters");
+    const filters = [];
+
+    if (movieBrowseState.genre) {
+        filters.push({
+            key: "genre",
+            label: `Genre: ${discoverGenreName(movieBrowseState.genre) || "Selected"}`
         });
+    }
+    if (movieBrowseState.language) {
+        filters.push({
+            key: "language",
+            label: `Language: ${movieLanguageNames.get(movieBrowseState.language) || movieBrowseState.language}`
+        });
+    }
+    if (movieBrowseState.year) {
+        filters.push({ key: "year", label: `Year: ${movieBrowseState.year}` });
+    }
+    if (movieBrowseState.rating) {
+        filters.push({
+            key: "rating",
+            label: `Rating: ${movieBrowseState.rating.toFixed(1)}+`
+        });
+    }
+
+    container.replaceChildren();
+    for (const filter of filters) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "active-filter";
+        chip.dataset.clearFilter = filter.key;
+        chip.setAttribute("aria-label", `Remove ${filter.label} filter`);
+        chip.append(filter.label);
+
+        const icon = document.createElement("span");
+        icon.className = "material-symbols-rounded";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = "close";
+        chip.append(icon);
+        container.append(chip);
+    }
+
+    badge.textContent = String(filters.length);
+    badge.hidden = filters.length === 0;
+    clearAll.disabled =
+        filters.length === 0 &&
+        !movieBrowseState.query &&
+        movieBrowseState.sort === DEFAULT_MOVIE_BROWSE_STATE.sort;
+}
+
+function updateMoviePagination(totalPages) {
+    discoverRoot.querySelector("#page-status").textContent =
+        `Page ${movieBrowseState.page} of ${totalPages}`;
+    discoverRoot.querySelector("#previous-page").disabled = movieBrowseState.page <= 1;
+    discoverRoot.querySelector("#next-page").disabled = movieBrowseState.page >= totalPages;
+}
+
+function filterAndSortSearchPage(results) {
+    const matching = results.filter(media => {
+        if (
+            movieBrowseState.genre &&
+            !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
+        ) {
+            return false;
+        }
+        if (
+            movieBrowseState.language &&
+            media.original_language !== movieBrowseState.language
+        ) {
+            return false;
+        }
+        if (
+            movieBrowseState.year &&
+            !(media.release_date || "").startsWith(`${movieBrowseState.year}-`)
+        ) {
+            return false;
+        }
+
+        const rating = Number(media.vote_average);
+        return !movieBrowseState.rating ||
+            (Number.isFinite(rating) && rating > 0 && rating >= movieBrowseState.rating);
+    });
+    const [field, direction] = movieBrowseState.sort.split(".");
+    const multiplier = direction === "asc" ? 1 : -1;
+
+    return matching.sort((left, right) => {
+        let leftValue;
+        let rightValue;
+
+        if (field === "title") {
+            return (left.title || "").localeCompare(right.title || "") * multiplier;
+        }
+        if (field === "primary_release_date") {
+            leftValue = left.release_date || "";
+            rightValue = right.release_date || "";
+        } else {
+            leftValue = Number(left[field]) || 0;
+            rightValue = Number(right[field]) || 0;
+        }
+
+        if (!leftValue && rightValue) {
+            return 1;
+        }
+        if (leftValue && !rightValue) {
+            return -1;
+        }
+        return (leftValue > rightValue ? 1 : leftValue < rightValue ? -1 : 0) * multiplier;
+    });
+}
+
+function getCachedMovieBrowseResults(endpoint, params) {
+    const query = new URLSearchParams(
+        Object.entries(params).map(([key, value]) => [key, String(value)])
+    ).toString();
+    const key = `${endpoint}?${query}`;
+
+    if (movieBrowseCache.has(key)) {
+        return movieBrowseCache.get(key);
+    }
+
+    const request = tmdb(endpoint, params).then(data => {
+        movieBrowseCache.set(key, Promise.resolve(data));
+        while (movieBrowseCache.size > 40) {
+            movieBrowseCache.delete(movieBrowseCache.keys().next().value);
+        }
+        return data;
+    }).catch(error => {
+        movieBrowseCache.delete(key);
+        throw error;
     });
 
-    setupDiscoverDropdown(
-        discoverRoot.querySelector("[data-genre-dropdown]"),
-        discoverRoot.querySelector("#genre-dropdown-button"),
-        discoverRoot.querySelector("#genre-dropdown-list"),
-        setDiscoverGenre
-    );
-    setupDiscoverDropdown(
-        discoverRoot.querySelector("[data-language-dropdown]"),
-        discoverRoot.querySelector("#language-dropdown-button"),
-        discoverRoot.querySelector("#language-dropdown-list"),
-        setDiscoverLanguage
-    );
+    movieBrowseCache.set(key, request);
+    return request;
+}
 
-    syncGenreDropdown(discoverGenre);
-    syncLanguageDropdown(discoverLanguage);
+async function loadMovieBrowseResults() {
+    const grid = discoverRoot.querySelector("#catalog-grid");
+    const count = discoverRoot.querySelector("#result-count");
+    const empty = discoverRoot.querySelector("#empty-state");
+    const errorMessage = discoverRoot.querySelector("#results-error");
+    const requestId = ++movieBrowseRequestId;
 
-    discoverRoot.querySelector("#reset-filters")?.addEventListener("click", () => {
-        discoverType = "All";
-        discoverLanguage = "All";
+    grid.replaceChildren();
+    grid.setAttribute("aria-busy", "true");
+    empty.hidden = true;
+    errorMessage.hidden = true;
+    count.textContent = "Loading movies…";
+    if (movieBrowseState.query) {
+        searchStatus.hidden = false;
+        searchStatus.textContent = `Searching for “${movieBrowseState.query}”…`;
+    }
 
-        discoverRoot.querySelectorAll(".type-tab").forEach(button => {
-            const selected = button.dataset.type === "All";
-            button.classList.toggle("is-active", selected);
-            button.setAttribute("aria-pressed", String(selected));
+    try {
+        await Promise.all([loadMovieGenreOptions(), loadMovieLanguageOptions()]);
+        if (requestId !== movieBrowseRequestId) {
+            return;
+        }
+        syncMovieBrowseControls();
+
+        const params = {
+            language: TMDB_LANGUAGE,
+            page: movieBrowseState.page,
+            include_adult: "false"
+        };
+        let endpoint;
+
+        if (movieBrowseState.query) {
+            endpoint = "/search/movie";
+            params.query = movieBrowseState.query;
+            if (movieBrowseState.year) {
+                params.primary_release_year = movieBrowseState.year;
+            }
+        } else {
+            endpoint = "/discover/movie";
+            params.sort_by = movieBrowseState.sort;
+            if (movieBrowseState.genre) {
+                params.with_genres = movieBrowseState.genre;
+            }
+            if (movieBrowseState.language) {
+                params.with_original_language = movieBrowseState.language;
+            }
+            if (movieBrowseState.year) {
+                params["primary_release_date.gte"] = `${movieBrowseState.year}-01-01`;
+                params["primary_release_date.lte"] = `${movieBrowseState.year}-12-31`;
+            }
+            if (movieBrowseState.rating > 0) {
+                params["vote_average.gte"] = movieBrowseState.rating;
+                params["vote_count.gte"] = 1;
+            }
+        }
+
+        const data = await getCachedMovieBrowseResults(endpoint, params);
+        if (requestId !== movieBrowseRequestId) {
+            return;
+        }
+
+        const totalPages = Math.max(
+            1,
+            Math.min(500, Math.floor(Number(data.total_pages) || 1))
+        );
+        if (movieBrowseState.page > totalPages) {
+            movieBrowseState = { ...movieBrowseState, page: totalPages };
+            writeMovieBrowseUrl(true);
+            syncMovieBrowseControls();
+            await loadMovieBrowseResults();
+            return;
+        }
+
+        const pageResults = Array.isArray(data.results) ? data.results : [];
+        const results = movieBrowseState.query
+            ? filterAndSortSearchPage(pageResults)
+            : pageResults;
+
+        results.forEach((media, index) => {
+            const card = createDiscoverCard(media);
+            card.style.animationDelay = `${index * 35}ms`;
+            grid.append(card);
         });
 
-        syncLanguageDropdown(discoverLanguage);
-        setDiscoverGenre("All");
+        grid.setAttribute("aria-busy", "false");
+        count.textContent = movieBrowseState.query
+            ? `${results.length} matches on this page`
+            : `${results.length} ${results.length === 1 ? "movie" : "movies"}`;
+        updateMoviePagination(totalPages);
+        empty.hidden = results.length !== 0;
+        discoverRoot.querySelector("#empty-state-title").textContent =
+            movieBrowseState.query ? "No matching movies on this page" : "No movies found";
+        discoverRoot.querySelector("#empty-state-message").textContent =
+            movieBrowseState.query
+                ? "Try another title or adjust the filters. Search filters apply to each page of title matches."
+                : "Try changing your filters to find movies.";
+
+        if (movieBrowseState.query) {
+            searchStatus.textContent =
+                `Showing ${results.length} matching ${results.length === 1 ? "movie" : "movies"} on page ${movieBrowseState.page} of ${totalPages}.`;
+            discoverRoot.querySelector("#search-filter-note").hidden = false;
+        } else {
+            discoverRoot.querySelector("#search-filter-note").hidden = true;
+        }
+    } catch (error) {
+        if (requestId !== movieBrowseRequestId) {
+            return;
+        }
+
+        console.error("Could not load movie results:", error);
+        grid.setAttribute("aria-busy", "false");
+        count.textContent = "Unable to load movies.";
+        errorMessage.textContent =
+            "Movie results could not be loaded. Check your connection and try again.";
+        errorMessage.hidden = false;
+        empty.hidden = true;
+        discoverRoot.querySelector("#page-status").textContent = "Pages unavailable";
+        discoverRoot.querySelector("#previous-page").disabled = true;
+        discoverRoot.querySelector("#next-page").disabled = true;
+        if (movieBrowseState.query) {
+            searchStatus.textContent = "Unable to search right now. Try again.";
+        }
+    }
+}
+
+function updateMovieBrowseState(changes, replace = false) {
+    clearTimeout(movieBrowseDebounce);
+    movieBrowseState = { ...movieBrowseState, ...changes };
+    writeMovieBrowseUrl(replace);
+    syncMovieBrowseControls();
+    loadMovieBrowseResults();
+}
+
+function restoreMovieBrowseFromUrl() {
+    clearTimeout(movieBrowseDebounce);
+    const nextState = readMovieBrowseState();
+    if (JSON.stringify(nextState) === JSON.stringify(movieBrowseState)) {
+        return;
+    }
+    movieBrowseState = nextState;
+    syncMovieBrowseControls();
+    loadMovieBrowseResults();
+}
+
+function initFilteredDiscoverView() {
+    if (filteredBrowseBooted) {
+        return;
+    }
+    filteredBrowseBooted = true;
+
+    const genre = discoverRoot.querySelector("#filter-genre");
+    const language = discoverRoot.querySelector("#filter-language");
+    const year = discoverRoot.querySelector("#filter-year");
+    const rating = discoverRoot.querySelector("#filter-rating");
+    const sort = discoverRoot.querySelector("#sort-order");
+    const search = document.querySelector("#search-input");
+    const searchClearButton = document.querySelector("#search-clear");
+    const currentYear = new Date().getFullYear();
+
+    for (let releaseYear = currentYear; releaseYear >= 1900; releaseYear -= 1) {
+        addBrowseOption(year, String(releaseYear), String(releaseYear));
+    }
+    syncMovieBrowseControls();
+
+    const filterChanged = key => event => {
+        updateMovieBrowseState({ [key]: event.currentTarget.value, page: 1 });
+    };
+    genre.addEventListener("change", filterChanged("genre"));
+    language.addEventListener("change", filterChanged("language"));
+    year.addEventListener("change", filterChanged("year"));
+    sort.addEventListener("change", filterChanged("sort"));
+    rating.addEventListener("input", () => {
+        discoverRoot.querySelector("#rating-value").textContent =
+            Number(rating.value) > 0 ? `${Number(rating.value).toFixed(1)}+` : "Any";
+    });
+    rating.addEventListener("change", () => {
+        updateMovieBrowseState({ rating: Number(rating.value), page: 1 });
     });
 
-    discoverRoot.querySelector("#spotlight-browse")?.addEventListener("click", () => {
-        discoverType = "All";
-        discoverLanguage = "All";
-
-        discoverRoot.querySelectorAll(".type-tab").forEach(button => {
-            const selected = button.dataset.type === "All";
-            button.classList.toggle("is-active", selected);
-            button.setAttribute("aria-pressed", String(selected));
-        });
-
-        syncLanguageDropdown(discoverLanguage);
-        setDiscoverGenre("Sci-Fi");
+    const filterToggle = discoverRoot.querySelector("#filters-toggle");
+    const filterPanel = discoverRoot.querySelector("#filter-panel");
+    const compactFilters = window.matchMedia("(max-width: 760px)");
+    const syncFilterPanel = () => {
+        const mobile = compactFilters.matches;
+        filterToggle.hidden = !mobile;
+        filterToggle.setAttribute("aria-expanded", String(!mobile));
+        filterPanel.classList.toggle("is-open", !mobile);
+    };
+    syncFilterPanel();
+    compactFilters.addEventListener("change", syncFilterPanel);
+    filterToggle.addEventListener("click", () => {
+        const open = filterToggle.getAttribute("aria-expanded") !== "true";
+        filterToggle.setAttribute("aria-expanded", String(open));
+        filterPanel.classList.toggle("is-open", open);
+    });
+    discoverRoot.querySelector("#active-filters").addEventListener("click", event => {
+        const chip = event.target.closest("[data-clear-filter]");
+        if (chip) {
+            const key = chip.dataset.clearFilter;
+            updateMovieBrowseState({ [key]: key === "rating" ? 0 : "", page: 1 });
+        }
     });
 
+    const clearAll = () => updateMovieBrowseState({ ...DEFAULT_MOVIE_BROWSE_STATE });
+    discoverRoot.querySelector("#clear-all-filters").addEventListener("click", clearAll);
+    discoverRoot.querySelector("#reset-filters").addEventListener("click", clearAll);
+    discoverRoot.querySelector("#previous-page").addEventListener("click", () => {
+        if (movieBrowseState.page > 1) {
+            updateMovieBrowseState({ page: movieBrowseState.page - 1 });
+        }
+    });
+    discoverRoot.querySelector("#next-page").addEventListener("click", () => {
+        updateMovieBrowseState({ page: movieBrowseState.page + 1 });
+    });
+
+    search.addEventListener("input", () => {
+        clearTimeout(movieBrowseDebounce);
+        searchClearButton.hidden = !search.value;
+        movieBrowseRequestId += 1;
+        movieBrowseDebounce = window.setTimeout(() => {
+            const query = search.value.trim().slice(0, 200);
+            if (query !== movieBrowseState.query) {
+                updateMovieBrowseState({ query, page: 1 });
+            }
+        }, 350);
+    });
+    search.addEventListener("keydown", event => {
+        if (event.key === "Escape" && search.value) {
+            event.preventDefault();
+            search.value = "";
+            updateMovieBrowseState({ query: "", page: 1 });
+        } else if (event.key === "Enter") {
+            clearTimeout(movieBrowseDebounce);
+            const query = search.value.trim().slice(0, 200);
+            if (query !== movieBrowseState.query) {
+                updateMovieBrowseState({ query, page: 1 });
+            }
+        }
+    });
+    searchClearButton.addEventListener("click", () => {
+        search.value = "";
+        updateMovieBrowseState({ query: "", page: 1 });
+        search.focus();
+    });
+    discoverRoot.querySelector("#spotlight-browse").addEventListener("click", () => {
+        updateMovieBrowseState({ query: "", genre: "878", page: 1 });
+    });
+
+    window.addEventListener("popstate", restoreMovieBrowseFromUrl);
     loadDiscoverSpotlight();
-    loadDiscoverCatalog();
+    loadMovieBrowseResults();
 }
 
 // Keep artwork in step with the viewport class: crossing the mobile
