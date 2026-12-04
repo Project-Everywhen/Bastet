@@ -699,9 +699,9 @@ html[data-theme="white"] .brand-mark span.brand-logo {
 
 h1 {
     margin: 0 0 22px;
-    font-family: "Bodoni 72", "Didot", "Times New Roman", serif;
+    font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: clamp(64px, 7.6vw, 112px);
-    font-weight: 700;
+    font-weight: 1000;
     letter-spacing: -0.075em;
     line-height: 0.98;
     color: var(--text-display);

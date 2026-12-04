@@ -178,7 +178,7 @@
   max-width: 900px;
   margin: 0 0 20px;
   color: var(--text-display);
-  font-family: "Bodoni 72", "Didot", "Times New Roman", serif;
+  font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: clamp(54px, 8vw, 110px);
   font-weight: 500;
   letter-spacing: -.055em;

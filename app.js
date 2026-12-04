@@ -1268,7 +1268,7 @@ async function showFeaturedMovie(index) {
 
     const nextIndex =
         (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
-    if (nextIndex === currentFeaturedIndex) {
+    if (nextIndex === currentFeaturedIndex && currentFeaturedRef) {
         return true;
     }
 
