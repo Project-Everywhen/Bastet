@@ -39,6 +39,8 @@ On the details page, the hero backdrop and its scrim progressively soften as the
 
 Cast and director links open `person.html` with TMDB biography, profile, and combined film/TV credits. The person page shows popular and recent credits as poster carousels linking back to the corresponding movie or TV details.
 
+Production company logos on a title page open `production.html` with the company profile and its popular, top-rated, and recent movies. The catalogue count and movie rows use the shared TMDB client.
+
 ## How the image loading works
 
 - `/{mediaType}/{id}?append_to_response=images&include_image_language=en,null` (i.e. `/movie/{id}` or `/tv/{id}`) returns title metadata together with its image arrays.

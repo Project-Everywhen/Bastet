@@ -8,6 +8,7 @@ const TRANSLATIONS = {
         "{title} logo": "Logotipo de {title}", "{title} poster": "Cartel de {title}",
         "{title} backdrop": "Imagen de fondo de {title}",
         "Home": "Inicio", "Search": "Buscar", "Library": "Biblioteca", "Discover": "Descubrir",
+        "Browse": "Explorar",
         "Settings": "Configuración", "Profile": "Perfil",
         "Loading...": "Cargando...", "Loading synopsis...": "Cargando sinopsis...",
         "More Info": "Más información", "Watchlist": "Mi lista",
@@ -161,6 +162,7 @@ const TRANSLATIONS = {
         "{title} logo": "Logo de {title}", "{title} poster": "Affiche de {title}",
         "{title} backdrop": "Image de fond de {title}",
         "Home": "Accueil", "Search": "Rechercher", "Library": "Bibliothèque", "Discover": "Découvrir",
+        "Browse": "Parcourir",
         "Settings": "Paramètres", "Profile": "Profil",
         "Loading...": "Chargement...", "Loading synopsis...": "Chargement du synopsis...",
         "More Info": "Plus d'infos", "Watchlist": "Ma liste",
@@ -314,6 +316,7 @@ const TRANSLATIONS = {
         "{title} logo": "Logo von {title}", "{title} poster": "Filmplakat zu {title}",
         "{title} backdrop": "Hintergrundbild zu {title}",
         "Home": "Startseite", "Search": "Suche", "Library": "Mediathek", "Discover": "Entdecken",
+        "Browse": "Entdecken",
         "Settings": "Einstellungen", "Profile": "Profil",
         "Loading...": "Wird geladen...", "Loading synopsis...": "Zusammenfassung wird geladen...",
         "More Info": "Mehr erfahren", "Watchlist": "Merkliste",
@@ -467,6 +470,7 @@ const TRANSLATIONS = {
         "{title} logo": "{title} का लोगो", "{title} poster": "{title} का पोस्टर",
         "{title} backdrop": "{title} की पृष्ठभूमि छवि",
         "Home": "होम", "Search": "खोजें", "Library": "लाइब्रेरी", "Discover": "खोजें",
+        "Browse": "ब्राउज़ करें",
         "Settings": "सेटिंग", "Profile": "प्रोफ़ाइल",
         "Loading...": "लोड हो रहा है...", "Loading synopsis...": "सारांश लोड हो रहा है...",
         "More Info": "और जानकारी", "Watchlist": "मेरी सूची",
@@ -620,6 +624,7 @@ const TRANSLATIONS = {
         "{title} logo": "{title}-ന്റെ ലോഗോ", "{title} poster": "{title}-ന്റെ പോസ്റ്റർ",
         "{title} backdrop": "{title}-ന്റെ പശ്ചാത്തല ചിത്രം",
         "Home": "ഹോം", "Search": "തിരയുക", "Library": "ലൈബ്രറി", "Discover": "കണ്ടെത്തുക",
+        "Browse": "ബ്രൗസ്",
         "Settings": "ക്രമീകരണങ്ങൾ", "Profile": "പ്രൊഫൈൽ",
         "Loading...": "ലോഡ് ചെയ്യുന്നു...", "Loading synopsis...": "സംഗ്രഹം ലോഡ് ചെയ്യുന്നു...",
         "More Info": "കൂടുതൽ വിവരങ്ങൾ", "Watchlist": "എന്റെ പട്ടിക",
@@ -982,7 +987,15 @@ function translateString(source, values = {}) {
     return result;
 }
 
+function isTranslationExcluded(element) {
+    return element.closest('[translate="no"]') !== null;
+}
+
 function translateTextNode(node) {
+    if (node.parentElement && isTranslationExcluded(node.parentElement)) {
+        return;
+    }
+
     const value = node.data;
     const source = originalText.get(node) || sourceTextFor(value);
 
@@ -1001,6 +1014,10 @@ function translateTextNode(node) {
 }
 
 function translateElementAttributes(element) {
+    if (isTranslationExcluded(element)) {
+        return;
+    }
+
     ["aria-label", "title", "placeholder", "alt", "data-label", "data-demo-message"].forEach(name => {
         if (!element.hasAttribute(name)) {
             return;

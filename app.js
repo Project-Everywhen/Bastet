@@ -19,6 +19,7 @@ import {
     initializeSidebarNavigation,
     resetSidebarNavigation
 } from "./sidebar-navigation.js";
+import { enableMouseDragScroll } from "./horizontal-drag.js";
 
 initializeSidebarNavigation();
 
@@ -215,7 +216,7 @@ function syncFeaturedWatchlistControl() {
         );
 
         if (label) {
-            label.textContent = saved ? "In Watchlist" : "Watchlist";
+            label.textContent = t(saved ? "In Watchlist" : "Watchlist");
         }
     }
 }
@@ -1772,229 +1773,6 @@ async function loadNewOnStreaming() {
     }
 }
 
-function enableMouseDragScroll(row) {
-    const track = row.querySelector(".media-track");
-
-    if (!track) {
-        console.warn("Missing .media-track inside", row);
-        return;
-    }
-
-    let pointerId = null;
-    let startX = 0;
-    let latestX = 0;
-    let startScrollLeft = 0;
-    let maxScroll = 0;
-    let dragging = false;
-    let frameId = 0;
-    let momentumFrame = 0;
-    let suppressClickUntil = 0;
-    let lastSamples = [];
-    let lastFrameTime = 0;
-    let velocity = 0;
-
-    const MAX_RUBBER_BAND = 28;
-    const RUBBER_RESISTANCE = 0.18;
-    const FRICTION = 0.92;
-    const EDGE_FRICTION = 0.72;
-    const MIN_VELOCITY = 0.035; // px/ms
-    const MAX_VELOCITY = 2.2;   // px/ms
-
-    function setRubberBand(value) {
-        track.style.transform = value
-            ? `translate3d(${value}px, 0, 0)`
-            : "";
-    }
-
-    function measureScrollRange() {
-        maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
-    }
-
-    function samplePointer(x, time) {
-        lastSamples.push({ x, time });
-        // Use recent samples only, so release velocity reflects the final flick.
-        lastSamples = lastSamples.filter(sample => time - sample.time <= 100);
-        if (lastSamples.length > 6) lastSamples.shift();
-    }
-
-    function estimateVelocity() {
-        if (lastSamples.length < 2) return 0;
-
-        const first = lastSamples[0];
-        const last = lastSamples[lastSamples.length - 1];
-        const elapsed = last.time - first.time;
-        if (elapsed <= 0) return 0;
-
-        // Scroll direction is opposite to the pointer's horizontal direction.
-        const estimate = -(last.x - first.x) / elapsed;
-        return Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, estimate));
-    }
-
-    function updateDragPosition() {
-        frameId = 0;
-        if (!dragging) return;
-
-        const desiredScroll = startScrollLeft - (latestX - startX);
-
-        if (desiredScroll < 0) {
-            row.scrollLeft = 0;
-            setRubberBand(Math.min(MAX_RUBBER_BAND, -desiredScroll * RUBBER_RESISTANCE));
-        } else if (desiredScroll > maxScroll) {
-            row.scrollLeft = maxScroll;
-            setRubberBand(-Math.min(MAX_RUBBER_BAND, (desiredScroll - maxScroll) * RUBBER_RESISTANCE));
-        } else {
-            row.scrollLeft = desiredScroll;
-            setRubberBand(0);
-        }
-    }
-
-    function stopMomentum() {
-        if (momentumFrame) cancelAnimationFrame(momentumFrame);
-        momentumFrame = 0;
-        lastFrameTime = 0;
-        velocity = 0;
-    }
-
-    function animateMomentum(now) {
-        momentumFrame = 0;
-
-        if (!lastFrameTime) lastFrameTime = now;
-        const deltaTime = Math.min(32, now - lastFrameTime);
-        lastFrameTime = now;
-
-        const max = Math.max(0, row.scrollWidth - row.clientWidth);
-        const next = row.scrollLeft + velocity * deltaTime;
-
-        if (next <= 0 || next >= max) {
-            row.scrollLeft = Math.max(0, Math.min(max, next));
-            velocity *= Math.pow(EDGE_FRICTION, deltaTime / 16.667);
-        } else {
-            row.scrollLeft = next;
-            velocity *= Math.pow(FRICTION, deltaTime / 16.667);
-        }
-
-        if (Math.abs(velocity) >= MIN_VELOCITY) {
-            momentumFrame = requestAnimationFrame(animateMomentum);
-        } else {
-            stopMomentum();
-        }
-    }
-
-    row.addEventListener("pointerdown", event => {
-        if (event.pointerType !== "mouse" || event.button !== 0) return;
-
-        if (event.target.closest("button, a, input, select, textarea, [role='button']")) {
-            return;
-        }
-
-        stopMomentum();
-        measureScrollRange();
-
-        pointerId = event.pointerId;
-        startX = latestX = event.clientX;
-        startScrollLeft = row.scrollLeft;
-        lastSamples = [];
-        samplePointer(startX, performance.now());
-        dragging = false;
-
-        row.classList.remove("is-springing");
-        setRubberBand(0);
-    });
-
-    row.addEventListener("pointermove", event => {
-        if (event.pointerId !== pointerId) return;
-
-        latestX = event.clientX;
-        samplePointer(latestX, performance.now());
-
-        if (!dragging && Math.abs(latestX - startX) < 4) return;
-
-        if (!dragging) {
-            dragging = true;
-            row.classList.add("is-dragging");
-            row.setPointerCapture(event.pointerId);
-        }
-
-        event.preventDefault();
-
-        // At most one scroll update per rendered frame.
-        if (!frameId) frameId = requestAnimationFrame(updateDragPosition);
-    });
-
-    function finishDrag(event) {
-        if (event.pointerId !== pointerId) return;
-
-        const wasDragging = dragging;
-        const releaseVelocity = wasDragging
-            ? (() => {
-                latestX = event.clientX;
-                samplePointer(latestX, performance.now());
-
-                if (frameId) cancelAnimationFrame(frameId);
-                frameId = 0;
-
-                // Apply the final scroll position before clearing the flag,
-                // since updateDragPosition() early-returns when not dragging.
-                const desiredScroll = startScrollLeft - (latestX - startX);
-
-                if (desiredScroll < 0) {
-                    row.scrollLeft = 0;
-                } else if (desiredScroll > maxScroll) {
-                    row.scrollLeft = maxScroll;
-                } else {
-                    row.scrollLeft = desiredScroll;
-                }
-
-                return estimateVelocity();
-            })()
-            : 0;
-
-        pointerId = null;
-        dragging = false;
-        row.classList.remove("is-dragging");
-
-        if (wasDragging) {
-            suppressClickUntil = performance.now() + 250;
-
-            // Animate the visual edge offset back to zero.
-            row.classList.add("is-springing");
-            setRubberBand(0);
-        }
-
-        try {
-            if (row.hasPointerCapture(event.pointerId)) {
-                row.releasePointerCapture(event.pointerId);
-            }
-        } catch {
-            // Pointer was already released; nothing to clean up.
-        }
-
-        if (wasDragging && Math.abs(releaseVelocity) >= MIN_VELOCITY) {
-            velocity = releaseVelocity;
-            lastFrameTime = 0;
-            momentumFrame = requestAnimationFrame(animateMomentum);
-        }
-    }
-
-    row.addEventListener("pointerup", finishDrag);
-    row.addEventListener("pointercancel", finishDrag);
-
-    row.addEventListener("click", event => {
-        if (performance.now() < suppressClickUntil) {
-            event.preventDefault();
-            event.stopPropagation();
-            suppressClickUntil = 0;
-        }
-    }, true);
-
-    row.addEventListener("dragstart", event => event.preventDefault());
-
-    track.addEventListener("transitionend", event => {
-        if (event.propertyName === "transform" && !dragging) {
-            row.classList.remove("is-springing");
-        }
-    });
-}
 // Highlight the nav destination matching the URL hash with a filled
 // icon. Defaults to home when the URL lists no known destination.
 function syncNavSelection() {
@@ -2194,8 +1972,7 @@ const searchStatus = document.querySelector("#search-status");
 const searchClear = document.querySelector("#search-clear");
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
-// mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
-// visit so home loads cost nothing extra.
+// genre and language filters. Boots lazily on first visit so home loads cost nothing extra.
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
 
@@ -2301,116 +2078,6 @@ function createDiscoverCard(media) {
     card.append(posterWrap, info);
 
     return card;
-}
-
-// Remembered so a viewport-class change can swap the spotlight
-// artwork without another TMDB request.
-let spotlightBackdropPath = "";
-let spotlightLogoPath = "";
-
-function updateSpotlightArtwork() {
-    const image = discoverRoot?.querySelector("#spotlight-image");
-    const logo = discoverRoot?.querySelector("#spotlight-logo");
-
-    if (image && spotlightBackdropPath) {
-        image.src = imageUrl(spotlightBackdropPath, backdropSize());
-    }
-
-    if (logo && spotlightLogoPath) {
-        logo.src = imageUrl(spotlightLogoPath, logoSize());
-    }
-}
-
-async function loadDiscoverSpotlight() {
-    const image = discoverRoot.querySelector("#spotlight-image");
-    const meta = discoverRoot.querySelector("#spotlight-meta");
-    const logo = discoverRoot.querySelector("#spotlight-logo");
-    const title = discoverRoot.querySelector("#spotlight-title");
-    const description = discoverRoot.querySelector("#spotlight-description");
-    const rating = discoverRoot.querySelector("#spotlight-rating");
-
-    if (!image || !meta || !title || !description || !rating) {
-        return;
-    }
-
-    try {
-        const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
-        const pick = (data.results || []).find(media =>
-            ["movie", "tv"].includes(media.media_type) && media.backdrop_path
-        );
-
-        if (!pick) {
-            title.textContent = t("Spotlight unavailable");
-            description.textContent = t("TMDB returned no spotlight pick this week.");
-            return;
-        }
-
-        await loadDiscoverGenreNames();
-
-        const pickTitle = pick.title || pick.name || t("Untitled");
-        const year = (pick.release_date || pick.first_air_date || "").slice(0, 4) || "—";
-        const kind = pick.media_type === "tv" ? "TV" : "MOVIE";
-        const mood = (discoverGenreName(pick.genre_ids?.[0]) || kind).toUpperCase();
-
-        spotlightBackdropPath = pick.backdrop_path;
-        image.src = imageUrl(spotlightBackdropPath, backdropSize());
-        image.alt = "";
-        meta.textContent = t("FEATURED PICK • {year} • {mood}", { year, mood });
-
-        // Text title first so there is always a fallback, then swap in
-        // the TMDB-served logo when one is available.
-        title.textContent = pickTitle;
-        title.hidden = false;
-
-        if (logo) {
-            logo.hidden = true;
-            logo.removeAttribute("src");
-            logo.alt = "";
-            logo.onerror = null;
-        }
-
-        const mediaType = pick.media_type === "tv" ? "tv" : "movie";
-
-        tmdb(`/${mediaType}/${pick.id}`, {
-            language: TMDB_LANGUAGE,
-            append_to_response: "images",
-            include_image_language: "en,null"
-        }).then(details => {
-            const logos = details?.images?.logos || [];
-            const selectedLogo =
-                logos.find(item => item.iso_639_1 === "en") ||
-                logos.find(item => item.iso_639_1 === null) ||
-                logos[0];
-
-            if (selectedLogo?.file_path && logo) {
-                spotlightLogoPath = selectedLogo.file_path;
-                logo.src = imageUrl(spotlightLogoPath, logoSize());
-                logo.alt = t("{title} logo", { title: pickTitle });
-                logo.hidden = false;
-                title.hidden = true;
-
-                logo.onerror = () => {
-                    logo.hidden = true;
-                    title.hidden = false;
-                };
-            }
-        }).catch(() => {
-            // Logo is progressive enhancement; the text title stays.
-        });
-
-        const overview = (pick.overview || "").trim();
-        description.textContent = overview.length > 160
-            ? `${overview.slice(0, 160).trimEnd()}…`
-            : overview || t("No synopsis available yet.");
-
-        const score = Number(pick.vote_average || 0).toFixed(1);
-        rating.textContent = "";
-        rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
-    } catch (error) {
-        console.error("Could not load the discover spotlight:", error);
-        title.textContent = t("Spotlight unavailable");
-        description.textContent = t("Unable to reach TMDB right now.");
-    }
 }
 
 function initDiscoverView() {
@@ -2603,7 +2270,7 @@ function syncMovieBrowseControls() {
     discoverRoot.classList.toggle("is-searching", searching);
     discoverRoot.querySelector("#catalog-heading").textContent = searching
         ? "Search results"
-        : "Browse movies";
+        : "Browse";
     discoverRoot.querySelector("#search-filter-note").hidden = !searching;
     searchStatus.hidden = !searching;
     if (!searching) {
@@ -2995,25 +2662,15 @@ function initFilteredDiscoverView() {
         updateMovieBrowseState({ query: "", page: 1 });
         search.focus();
     });
-    discoverRoot.querySelector("#spotlight-browse").addEventListener("click", () => {
-        updateMovieBrowseState({ query: "", genre: "878", page: 1 });
-    });
-
     window.addEventListener("popstate", restoreMovieBrowseFromUrl);
-    loadDiscoverSpotlight();
     loadMovieBrowseResults();
 }
 
-// Keep artwork in step with the viewport class: crossing the mobile
-// breakpoint in either direction re-renders the active hero and swaps
-// the spotlight artwork so both re-fetch at the right size. Other
-// artwork picks up its size lazily on the next render.
+// Keep the featured artwork in step with the viewport class.
 mobileMedia.addEventListener("change", () => {
     const movie = featuredCache.get(currentFeaturedIndex);
 
     if (movie) {
         renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
     }
-
-    updateSpotlightArtwork();
 });

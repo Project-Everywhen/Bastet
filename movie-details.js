@@ -9,6 +9,7 @@ import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
 import { applyStoredPreferences } from "./page-preferences.js";
 import { initializeSidebarNavigation } from "./sidebar-navigation.js";
+import { enableMouseDragScroll } from "./horizontal-drag.js";
 
 const params = new URLSearchParams(window.location.search);
 const mediaId = Number(params.get("id"));
@@ -40,9 +41,10 @@ const elements = {
     rating: document.querySelector("#md-rating"),
     genresWrap: document.querySelector("#md-genres-wrap"),
     genres: document.querySelector("#md-genres"),
+    director: document.querySelector("#md-director"),
     overview: document.querySelector("#md-overview"),
+    overviewToggle: document.querySelector("#md-overview-toggle"),
     watchlist: document.querySelector("#md-watchlist"),
-    watchlistIcon: document.querySelector("#md-watchlist-icon"),
     watchlistLabel: document.querySelector("#md-watchlist-label"),
     watchlistStatus: document.querySelector("#md-watchlist-status"),
     productionSection: document.querySelector("#md-production-section"),
@@ -66,9 +68,13 @@ const elements = {
 let movie = null;
 let videos = [];
 let heroBlurFrame = 0;
+let overviewResizeFrame = 0;
 
 applyStoredPreferences();
 initializeSidebarNavigation();
+document
+    .querySelectorAll(".md-production, .md-cast, .md-trailers, .md-recommendations")
+    .forEach(row => enableMouseDragScroll(row));
 
 function updateHeroScrollBlur() {
     if (heroBlurFrame || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -85,6 +91,36 @@ function updateHeroScrollBlur() {
         const progress = Math.min(Math.max(-bounds.top / bounds.height, 0), 1);
         const blur = progress * MAX_HERO_SCROLL_BLUR_PX;
         elements.heroVisual.style.setProperty("--md-hero-scroll-blur", `${blur.toFixed(2)}px`);
+    });
+}
+
+function updateOverviewToggle() {
+    if (!elements.overview || !elements.overviewToggle) {
+        return;
+    }
+
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    elements.overview.classList.remove("is-expanded");
+    elements.overviewToggle.setAttribute("aria-expanded", "false");
+    elements.overviewToggle.textContent = t("Show more");
+
+    if (!isMobile) {
+        elements.overviewToggle.hidden = true;
+        return;
+    }
+
+    elements.overviewToggle.hidden =
+        elements.overview.scrollHeight <= elements.overview.clientHeight + 1;
+}
+
+function scheduleOverviewToggleUpdate() {
+    if (overviewResizeFrame) {
+        return;
+    }
+
+    overviewResizeFrame = window.requestAnimationFrame(() => {
+        overviewResizeFrame = 0;
+        updateOverviewToggle();
     });
 }
 
@@ -107,6 +143,20 @@ function personDetailsUrl(personId) {
         url.searchParams.set("fromType", mediaType);
     }
 
+    return url.href;
+}
+
+function productionDetailsUrl(companyId) {
+    const id = Number(companyId);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return "";
+    }
+
+    const url = new URL("production.html", window.location.href);
+    url.searchParams.set("id", String(id));
+    url.searchParams.set("fromId", String(mediaId));
+    url.searchParams.set("fromType", mediaType);
     return url.href;
 }
 
@@ -265,7 +315,6 @@ function setWatchlistState() {
     );
 
     elements.watchlist.setAttribute("aria-pressed", String(saved));
-    elements.watchlistIcon.textContent = saved ? "bookmark_added" : "bookmark_add";
     elements.watchlistLabel.textContent = saved ? t("In Watchlist") : t("Watchlist");
     elements.watchlist.setAttribute(
         "aria-label",
@@ -286,6 +335,12 @@ function renderProduction(companies) {
     availableCompanies.forEach(company => {
         const item = document.createElement("li");
         item.className = "md-production-item";
+        const companyUrl = productionDetailsUrl(company.id);
+        const logoContent = document.createDocumentFragment();
+        const fallback = document.createElement("span");
+        fallback.className = "md-production-name";
+        fallback.textContent = company.name;
+        fallback.hidden = Boolean(company.logo_path);
 
         if (company.logo_path) {
             const logo = document.createElement("img");
@@ -294,18 +349,25 @@ function renderProduction(companies) {
             logo.loading = "lazy";
             logo.decoding = "async";
             logo.onerror = () => {
-                logo.remove();
-                const fallback = document.createElement("span");
-                fallback.className = "md-production-name";
-                fallback.textContent = company.name;
-                item.append(fallback);
+                logo.hidden = true;
+                fallback.hidden = false;
             };
-            item.append(logo);
+            logoContent.append(logo);
+        }
+        logoContent.append(fallback);
+
+        if (companyUrl) {
+            const link = document.createElement("a");
+            link.className = "md-production-link";
+            link.href = companyUrl;
+            link.setAttribute(
+                "aria-label",
+                t("View production company {title}", { title: company.name })
+            );
+            link.append(logoContent);
+            item.append(link);
         } else {
-            const fallback = document.createElement("span");
-            fallback.className = "md-production-name";
-            fallback.textContent = company.name;
-            item.append(fallback);
+            item.append(logoContent);
         }
 
         elements.production.append(item);
@@ -569,6 +631,11 @@ function renderDetails(details) {
         .filter(Boolean)
         .join(" · ");
     elements.genresWrap.hidden = !elements.genres.textContent;
+    const director = details.credits?.crew?.find(person => person.job === "Director");
+    elements.director.textContent = director?.name
+        ? `${t("Director")}: ${director.name}`
+        : "";
+    elements.director.hidden = !director?.name;
     elements.overview.textContent = details.overview || t("No synopsis is available.");
     setBackdrop(details.backdrop_path || details.poster_path);
     renderProduction(details.production_companies);
@@ -602,6 +669,7 @@ function renderDetails(details) {
     elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
+    updateOverviewToggle();
     updateHeroScrollBlur();
 }
 
@@ -633,7 +701,13 @@ async function loadDetails() {
 
 elements.retry.addEventListener("click", loadDetails);
 elements.videoFilter.addEventListener("change", renderVideos);
+elements.overviewToggle.addEventListener("click", () => {
+    const expanded = elements.overview.classList.toggle("is-expanded");
+    elements.overviewToggle.setAttribute("aria-expanded", String(expanded));
+    elements.overviewToggle.textContent = t(expanded ? "Show less" : "Show more");
+});
 window.addEventListener("scroll", updateHeroScrollBlur, { passive: true });
+window.addEventListener("resize", scheduleOverviewToggleUpdate, { passive: true });
 window.addEventListener("resize", updateHeroScrollBlur);
 elements.watchlist.addEventListener("click", () => {
     if (!movie) {

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080909">
+  <meta name="description" content="Explore production companies and their films on Bastet.">
+  <link rel="icon" type="image/x-icon" href="assets/images/bastet-logo.svg">
+  <title>Production company — Bastet</title>
+  <link rel="preconnect" href="https://api.themoviedb.org">
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,domain,favorite,home,movie,search&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="production.css">
+  <script type="module" src="production.js"></script>
+</head>
+<body class="production-page">
+  <aside class="sidebar">
+    <a class="brand-mark" href="index.html#home" aria-label="Bastet home">
+      <span class="brand-logo" aria-hidden="true"></span>
+    </a>
+    <nav class="nav-icons" aria-label="Main navigation">
+      <a href="index.html#home" aria-label="Home" title="Home">
+        <span class="material-symbols-rounded" aria-hidden="true">home</span>
+        <span class="nav-label" aria-hidden="true">Home</span>
+      </a>
+      <a href="index.html#search" aria-label="Search" title="Search">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        <span class="nav-label" aria-hidden="true">Search</span>
+      </a>
+      <a href="index.html#library" aria-label="Library" title="Library">
+        <span class="material-symbols-rounded" aria-hidden="true">favorite</span>
+        <span class="nav-label" aria-hidden="true">Library</span>
+      </a>
+    </nav>
+    <div class="nav-icons-bottom">
+      <a href="index.html#profile" aria-label="Profile" title="Profile">
+        <span class="material-symbols-rounded" aria-hidden="true">account_circle</span>
+        <span class="nav-label" aria-hidden="true">Profile</span>
+      </a>
+    </div>
+  </aside>
+
+  <main class="page-content production-page-content">
+    <a id="production-back" class="production-back" href="index.html#home" aria-label="Back" title="Back">
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+    </a>
+
+    <div id="production-loading" class="production-loading" role="status" aria-live="polite">
+      <div class="production-loading-profile">
+        <span class="production-skeleton production-skeleton-label"></span>
+        <span class="production-skeleton production-skeleton-logo"></span>
+        <span class="production-skeleton production-skeleton-name"></span>
+        <span class="production-skeleton production-skeleton-line"></span>
+        <span class="production-skeleton production-skeleton-line"></span>
+      </div>
+      <div class="production-loading-content">
+        <span class="production-skeleton production-skeleton-heading"></span>
+        <span class="production-skeleton production-skeleton-posters"></span>
+        <span class="production-skeleton production-skeleton-heading"></span>
+        <span class="production-skeleton production-skeleton-posters"></span>
+      </div>
+      <span class="production-sr-only">Loading production company…</span>
+    </div>
+
+    <section id="production-error" class="production-error" role="alert" hidden>
+      <span class="material-symbols-rounded" aria-hidden="true">domain</span>
+      <h1>We couldn’t load this company</h1>
+      <p id="production-error-message">Check your connection and try again.</p>
+      <div class="production-error-actions">
+        <button id="production-retry" type="button">Try again</button>
+        <a href="index.html#home">Back to discover</a>
+      </div>
+    </section>
+
+    <article id="production-detail" class="production-layout" hidden>
+      <aside class="production-profile">
+        <p class="production-eyebrow">Production company</p>
+        <div class="production-logo-wrap">
+          <img id="production-logo" alt="" hidden>
+          <span id="production-logo-fallback" class="production-logo-fallback" hidden></span>
+        </div>
+        <h1 id="production-name" class="production-name"></h1>
+        <p id="production-location" class="production-location"></p>
+
+        <dl class="production-facts">
+          <div id="production-country-row" class="production-fact" hidden>
+            <dt>Country</dt>
+            <dd id="production-country"></dd>
+          </div>
+          <div class="production-fact">
+            <dt>Type</dt>
+            <dd>Production company</dd>
+          </div>
+          <div id="production-catalogue-row" class="production-fact" hidden>
+            <dt>Catalogue</dt>
+            <dd id="production-catalogue"></dd>
+          </div>
+        </dl>
+      </aside>
+
+      <div class="production-content">
+        <section class="production-section" aria-labelledby="production-popular-heading">
+          <h2 id="production-popular-heading">Movies · Popular</h2>
+          <div id="production-popular" class="production-carousel" tabindex="0" aria-labelledby="production-popular-heading"></div>
+          <p id="production-popular-empty" class="production-empty" hidden>No popular movies are available.</p>
+        </section>
+        <section class="production-section" aria-labelledby="production-top-rated-heading">
+          <h2 id="production-top-rated-heading">Movies · Top Rated</h2>
+          <div id="production-top-rated" class="production-carousel" tabindex="0" aria-labelledby="production-top-rated-heading"></div>
+          <p id="production-top-rated-empty" class="production-empty" hidden>No top-rated movies are available.</p>
+        </section>
+        <section class="production-section" aria-labelledby="production-recent-heading">
+          <h2 id="production-recent-heading">Movies · Recent</h2>
+          <div id="production-recent" class="production-carousel" tabindex="0" aria-labelledby="production-recent-heading"></div>
+          <p id="production-recent-empty" class="production-empty" hidden>No recent movies are available.</p>
+        </section>
+        <footer class="production-attribution">
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">Powered by TMDB</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
