@@ -9,6 +9,7 @@ import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
 import { applyStoredPreferences } from "./page-preferences.js";
 import { initializeSidebarNavigation } from "./sidebar-navigation.js";
+import { enableMouseDragScroll } from "./horizontal-drag.js";
 
 const params = new URLSearchParams(window.location.search);
 const mediaId = Number(params.get("id"));
@@ -71,6 +72,9 @@ let overviewResizeFrame = 0;
 
 applyStoredPreferences();
 initializeSidebarNavigation();
+document
+    .querySelectorAll(".md-production, .md-cast, .md-trailers, .md-recommendations")
+    .forEach(row => enableMouseDragScroll(row));
 
 function updateHeroScrollBlur() {
     if (heroBlurFrame || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

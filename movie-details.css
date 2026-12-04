@@ -285,6 +285,10 @@
 .md-section-heading h2 { margin-bottom: 12px; }
 .md-production,
 .md-cast { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 0 0 8px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.md-production:focus-visible,
+.md-cast:focus-visible,
+.md-trailers:focus-visible,
+.md-recommendations:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .md-production-item {
   display: grid;
   width: 124px;
@@ -394,6 +398,10 @@
 .md-attribution a { text-decoration: underline; text-underline-offset: 3px; }
 
 .md-recommendations { display: flex; gap: 14px; overflow-x: auto; padding: 2px 8px 12px 2px; overscroll-behavior-x: contain; scroll-behavior: smooth; scrollbar-width: none; }
+.md-production.is-dragging,
+.md-cast.is-dragging,
+.md-trailers.is-dragging,
+.md-recommendations.is-dragging { scroll-behavior: auto; }
 .md-recommendation { flex: 0 0 clamp(132px, 13vw, 168px); min-width: 0; }
 .md-recommendation .media-art { border-radius: 8px; }
 .md-recommendation .media-card-details { padding-top: 8px; }
