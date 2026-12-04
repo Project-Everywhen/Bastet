@@ -2438,6 +2438,7 @@ function createDiscoverCard(media) {
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
+    attachDetailsLink(card, media, title);
 
     return card;
 }
