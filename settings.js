@@ -1,3 +1,5 @@
+import { setLanguage, t } from "./i18n.js";
+
 // Settings & Profile preference persistence.
 // Preferences live only in this browser; no account or backend sync exists.
 // This module owns the Settings form, the accent theme picker and the
@@ -78,6 +80,11 @@ const hexError = document.querySelector("#sp-theme-hex-error");
 let recentThemeColors = [...DEFAULT_RECENT_THEMES];
 let draftColor = DEFAULT_CUSTOM_THEME;
 let previousTheme = DEFAULT_THEME;
+let savedThemePreferences = {
+    theme: DEFAULT_THEME,
+    customTheme: DEFAULT_CUSTOM_THEME
+};
+let wasOnSettingsRoute = window.location.hash === "#settings";
 let themeDialogOpened = false;
 let bodyOverflowBeforeDialog = "";
 let bodyPaddingBeforeDialog = "";
@@ -410,6 +417,29 @@ function applyTheme(theme) {
     document.documentElement.dataset.theme = nextTheme;
 }
 
+// Theme choices preview immediately, but only Save changes persists them.
+// Restore the last saved appearance when leaving Settings so an abandoned
+// preview does not follow the user to Home or another route.
+function restoreSavedTheme() {
+    const theme = THEME_VALUES.includes(savedThemePreferences.theme)
+        ? savedThemePreferences.theme
+        : DEFAULT_THEME;
+    const customTheme =
+        normalizeThemeColor(savedThemePreferences.customTheme) || DEFAULT_CUSTOM_THEME;
+    const themeInput = settingsForm?.querySelector(
+        `input[name="theme"][value="${theme}"]`
+    );
+
+    if (themeInput) {
+        themeInput.checked = true;
+    }
+
+    previousTheme = theme;
+    draftColor = customTheme;
+    applyCustomTheme(customTheme);
+    applyTheme(theme);
+}
+
 function updateSliderLabels(hsb) {
     if (hueValue) {
         hueValue.textContent = `${hsb.h}°`;
@@ -463,7 +493,9 @@ function updatePreview(color) {
     if (themePreviewNote) {
         themePreviewNote.hidden = !adjusted;
         themePreviewNote.textContent = adjusted
-            ? `Lightened to ${accent.toUpperCase()} so it stays readable on dark surfaces.`
+            ? t("Lightened to {color} so it stays readable on dark surfaces.", {
+                color: accent.toUpperCase()
+            })
             : "";
     }
 }
@@ -487,7 +519,7 @@ function renderRecentThemeColors() {
             button.className = "sp-theme-swatch-option";
             button.dataset.color = color;
             button.style.setProperty("--option-color", color);
-            button.setAttribute("aria-label", `Use ${color.toUpperCase()}`);
+            button.setAttribute("aria-label", t("Use {color}", { color: color.toUpperCase() }));
             button.setAttribute("aria-pressed", String(color === draftColor));
             button.addEventListener("click", () => setDraftColor(color));
 
@@ -621,6 +653,20 @@ function closeThemeDialog() {
     restorePageScroll();
 }
 
+// Leaving Settings discards an unsaved theme preview. Other unsaved form
+// values keep their current in-page draft behaviour.
+function handleThemeRouteChange() {
+    closeThemeDialog();
+
+    const onSettingsRoute = window.location.hash === "#settings";
+
+    if (wasOnSettingsRoute && !onSettingsRoute) {
+        restoreSavedTheme();
+    }
+
+    wasOnSettingsRoute = onSettingsRoute;
+}
+
 // Saving the dialog only applies the accent to the form and the page.
 // The main Save changes button still owns localStorage persistence.
 function saveThemeFromDialog() {
@@ -669,14 +715,20 @@ function savePreferences() {
 
     if (!storePreferences(preferences)) {
         announce(
-            "Preferences could not be saved in this browser. Check that local storage is available."
+            t("Preferences could not be saved in this browser. Check that local storage is available.")
         );
         return;
     }
 
+    savedThemePreferences = {
+        theme: preferences.theme,
+        customTheme: preferences.customTheme
+    };
+
+    setLanguage(preferences.language);
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
-    announce("Preferences saved on this device.");
+    announce(t("Preferences saved on this device."));
 }
 
 function resetPreferences() {
@@ -687,7 +739,7 @@ function resetPreferences() {
     applyPreferencesToForm(defaultPreferences);
     applyCustomTheme(defaultPreferences.customTheme);
     applyTheme(defaultPreferences.theme);
-    announce("Defaults restored. Select Save changes to keep them.");
+    announce(t("Defaults restored. Select Save changes to keep them."));
 }
 
 if (settingsForm) {
@@ -789,9 +841,22 @@ if (themeDialog) {
     });
 
     themeDialog.addEventListener("close", restorePageScroll);
-
-    window.addEventListener("hashchange", closeThemeDialog);
 }
+
+window.addEventListener("hashchange", handleThemeRouteChange);
+
+// Swatches and the preview note are built at runtime, so they are outside
+// the static text bindings and need a fresh render after a language change.
+document.addEventListener("bastet:languagechange", () => {
+    // Toasts are plain runtime text, so clear stale copy instead of
+    // leaving the previous language visible after the switch.
+    clearAnnouncement();
+    renderRecentThemeColors();
+
+    if (themePreviewNote && !themePreviewNote.hidden) {
+        updatePreview(draftColor);
+    }
+});
 
 // Profile placeholders honestly report that they are prototype-only.
 document.querySelectorAll("[data-demo-message]").forEach(button => {
@@ -806,6 +871,12 @@ const storedPreferences = readStoredPreferences();
 const initialPreferences = storedPreferences || defaultPreferences;
 
 if (initialPreferences) {
+    savedThemePreferences = {
+        theme: initialPreferences.theme,
+        customTheme: initialPreferences.customTheme
+    };
+
+    setLanguage(initialPreferences.language);
     applyPreferencesToForm(initialPreferences);
     applyCustomTheme(initialPreferences.customTheme);
     applyTheme(initialPreferences.theme);
@@ -822,6 +893,12 @@ window.addEventListener(STORAGE_CHANGE_EVENT, event => {
         return;
     }
 
+    savedThemePreferences = {
+        theme: preferences.theme,
+        customTheme: preferences.customTheme
+    };
+
+    setLanguage(preferences.language);
     applyPreferencesToForm(preferences);
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
