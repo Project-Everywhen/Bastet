@@ -15,6 +15,12 @@ import {
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
+import {
+    initializeSidebarNavigation,
+    resetSidebarNavigation
+} from "./sidebar-navigation.js";
+
+initializeSidebarNavigation();
 
 // TMDB artwork size presets. Backdrops render wider than TMDB's
 // largest fixed size (w1280) on most screens, so desktop uses the
@@ -2188,10 +2194,7 @@ function navigateToCurrentView() {
     updateHeroScrollEffect();
 
     // Fresh menu, full pill.
-    document.querySelector(".sidebar")?.classList.remove("is-compact");
-    lastScrollY = window.scrollY;
-    navTravel = 0;
-    navLastDir = 0;
+    resetSidebarNavigation();
 
     if (activeRoute === "search") {
         document.querySelector("#search-input")?.focus({ preventScroll: true });
@@ -2224,15 +2227,8 @@ function navigateToCurrentView() {
     }
 }
 
-// Dynamic pill: minimize the mobile nav after sustained scrolling down,
-// restore it on sustained scroll up. Thresholds accumulate travel in one
-// direction (resetting on reversal) so scroll jitter never restarts the
-// 220ms transitions mid-flight. CSS scopes the effect to the ≤768px bar.
-let lastScrollY = window.scrollY;
-let navCompactRaf = 0;
-let navTravel = 0;
-let navLastDir = 0;
 const featuredHero = document.querySelector("#featured-hero");
+let heroScrollRaf = 0;
 const heroMotionPreference = window.matchMedia(
     "(prefers-reduced-motion: reduce)"
 );
@@ -2260,42 +2256,12 @@ function updateHeroScrollEffect(scrollY = window.scrollY) {
 
 heroMotionPreference.addEventListener("change", () => updateHeroScrollEffect());
 
-function updateNavCompact() {
-    navCompactRaf = 0;
-    updateHeroScrollEffect();
-
-    const sidebar = document.querySelector(".sidebar");
-
-    if (!sidebar) {
-        return;
-    }
-
-    const y = window.scrollY;
-    const delta = y - lastScrollY;
-    lastScrollY = y;
-
-    if (Math.abs(delta) < 1) {
-        return;
-    }
-
-    const dir = delta > 0 ? 1 : -1;
-    navTravel = dir === navLastDir ? navTravel + Math.abs(delta) : Math.abs(delta);
-    navLastDir = dir;
-
-    const compact = sidebar.classList.contains("is-compact");
-
-    if (!compact && dir > 0 && y > 24 && navTravel >= 24) {
-        sidebar.classList.add("is-compact");
-        navTravel = 0;
-    } else if (compact && ((dir < 0 && navTravel >= 8) || y <= 24)) {
-        sidebar.classList.remove("is-compact");
-        navTravel = 0;
-    }
-}
-
 window.addEventListener("scroll", () => {
-    if (!navCompactRaf) {
-        navCompactRaf = requestAnimationFrame(updateNavCompact);
+    if (!heroScrollRaf) {
+        heroScrollRaf = requestAnimationFrame(() => {
+            heroScrollRaf = 0;
+            updateHeroScrollEffect();
+        });
     }
 }, { passive: true });
 

@@ -8,6 +8,7 @@ import {
 import { getLanguage, t } from "./localization.js";
 import { imageUrl, tmdb } from "./tmdb.js";
 import { applyStoredPreferences } from "./page-preferences.js";
+import { initializeSidebarNavigation } from "./sidebar-navigation.js";
 
 const params = new URLSearchParams(window.location.search);
 const mediaId = Number(params.get("id"));
@@ -67,6 +68,7 @@ let videos = [];
 let heroBlurFrame = 0;
 
 applyStoredPreferences();
+initializeSidebarNavigation();
 
 function updateHeroScrollBlur() {
     if (heroBlurFrame || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
