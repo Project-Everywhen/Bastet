@@ -1883,7 +1883,7 @@ function enableMouseDragScroll(row) {
     row.addEventListener("pointerdown", event => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;
 
-        if (event.target.closest("button, a, input, select, textarea, [role='button']")) {
+        if (event.target.closest("button, input, select, textarea, [role='button']")) {
             return;
         }
 
