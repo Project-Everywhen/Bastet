@@ -93,6 +93,11 @@ export function enhanceFilterSelect(select) {
 
     function updateSelection() {
         const selectedOption = select.options[select.selectedIndex];
+        if (selectedOption?.getAttribute("translate") === "no") {
+            value.setAttribute("translate", "no");
+        } else {
+            value.removeAttribute("translate");
+        }
         value.textContent = selectedOption ? selectedOption.label : "";
 
         optionElements.forEach((option, index) => {
@@ -139,6 +144,9 @@ export function enhanceFilterSelect(select) {
 
             const optionLabel = document.createElement("span");
             optionLabel.className = "filter-select-option-label";
+            if (nativeOption.getAttribute("translate") === "no") {
+                optionLabel.setAttribute("translate", "no");
+            }
             optionLabel.textContent = nativeOption.label;
 
             const check = document.createElement("span");
