@@ -291,8 +291,13 @@ button {
     width: 24px;
     height: 24px;
     background-color: var(--accent);
+    transition: background-color var(--motion-duration-short4) var(--motion-ease-standard);
     -webkit-mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
     mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
+}
+
+html[data-theme="white"] .brand-mark span.brand-logo {
+    background-color: var(--text-nav);
 }
 
 /* Navigation layout: main group takes all free space between the
@@ -1660,6 +1665,7 @@ h1 {
 
     .media-card,
     .media-image,
+    .brand-logo,
     .hero.is-transitioning-out .hero-copy--outgoing,
     .hero.is-drag-snapping .hero-copy,
     .hero.is-drag-snapping::before,
