@@ -1,4 +1,4 @@
-# Bastet — Phase 0.7
+# Bastet — Phase 0.6.7
 
 This version keeps the project in plain HTML, CSS and JavaScript modules. It loads featured movie/TV details, transparent title logos, backdrops, Continue Watching cards, and trending posters from TMDB.
 
@@ -10,16 +10,6 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 4. Start VS Code Live Server and open the served `index.html`. Don't open the HTML using a `file://` URL because JavaScript modules need to be served over HTTP.
 5. Refresh the page. The featured carousel should load the first movie's backdrop and use a transparent logo when TMDB has one. If there is no logo, the title is shown as styled text.
 
-## Settings preferences
-
-Settings are handled by `settings.js`, which `index.html` loads before `app.js` so saved preferences apply before the first render. Preference reads and writes are centralized in `storage.js` and use the shared `bastet.preferences.v1` storage contract. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are local to the browser and are not synced to an account. Selecting a preset theme previews it immediately; **Save changes** persists it. Leaving Settings without saving restores the last saved accent, so an abandoned preview is not carried to other pages. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored. Preference changes made in another tab are applied locally through the shared storage change event.
-
-**Display language** applies on **Save changes** and is restored on reload. `i18n.js` translates the static markup, placeholders and accessible labels, while `app.js` and `settings.js` translate runtime messages through `t()`. English, Spanish, French, German, Hindi and Malayalam are supported. This setting localizes Bastet's interface only; TMDB titles, synopses and other content metadata still follow `TMDB_LANGUAGE` in `config.js`.
-
-The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
-
-The Library reads the watchlist and viewing history through `storage.js`. Titles can be added or removed from the featured title and poster cards. History can be displayed and cleared, but it is not populated until playback is integrated.
-
 ## Choosing the featured movies
 
 Edit `FEATURED_MOVIES` in `config.js`. Each entry is a direct TMDB ID plus its media type. `query`/`year` are human-readable labels/fallbacks only — no search is performed:
@@ -30,8 +20,6 @@ export const FEATURED_MOVIES = [
   { id: 1339713, mediaType: "movie", query: "Obsession", year: 2025 }
 ];
 ```
-
-Featured artwork crossfades over 550ms while the old and new hero copy move subtly in opposite directions. Incoming artwork matches the current scroll-parallax scale and offset so it does not pop when the transition ends. The incoming title, metadata, description, and actions enter with a short stagger. The hero scrim stays anchored to the banner while its artwork shifts with page scroll, preserving the bottom fade. Pointer/touch drags move the copy and shift artwork only within its existing parallax overscan, preventing blank edges without zooming; carousel dots stay anchored. Reduced-motion preferences disable slide and snap animations.
 
 The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback progress yet; it will later come from Bastet's API/database.
 
@@ -48,13 +36,13 @@ The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback pr
 
 All colors live as CSS custom properties in `:root` (`styles.css`), grouped as:
 
-- `--accent`, `--accent-ink`, `--accent-hover` — brand accent (default monochrome white): primary button, active hero dot, active navigation and progress fill.
+- `--accent`, `--accent-ink`, `--accent-hover` — brand accent (default monochrome white): primary button, active hero dot, progress fill.
 - `--bg` + `--bg-rgb`, `--ink-rgb`, `--frost-rgb`, `--shadow-rgb` — base channels; every translucent tint, scrim, and frost derives from these via `rgba(var(--…-rgb), …)`.
 - `--surface-*` — solid surfaces (raised, controls, placeholder).
 - `--text-*` — text ramp from primary to separator.
 - `--line-frost`, `--control-frost`, `--track-frost`, `--dot-idle`, `--tint-*`, `--scrim-*`, `--shadow-*` — translucent layers.
 
-Theme presets live in `html[data-theme="crimson"]`, `ocean`, `violet`, `emerald`, `amber` and `rose` blocks and override only the three accent tokens, so no per-component edits are needed. The Custom theme reads `--custom-accent`, `--custom-accent-ink` and `--custom-accent-hover`; `settings.js` derives readable ink and a hover shade from the chosen color and sets those variables on `<html>`. Very dark custom colors are lifted toward white until the accent remains visible on the dark canvas. Two exceptions can't read page variables: the `theme-color` meta tag in `index.html` (keep it in sync with `--bg` manually) and `bastet-logo.svg` colors (it's loaded via `<img>`; inline it if it ever needs theming).
+A future accent theme only overrides this block — e.g. `html[data-theme="ember"] { --accent: #ff6b3d; ... }` — with no per-component edits. Two exceptions can't read page variables: the `theme-color` meta tag in `index.html` (keep it in sync with `--bg` manually) and `bastet-logo.svg` colors (it's loaded via `<img>`; inline it if it ever needs theming).
 
 ## Important credential note
 

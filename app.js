@@ -6,16 +6,6 @@ import {
     FEATURED_MOVIES,
     CONTINUE_WATCHING
 } from "./config.js";
-import { t } from "./i18n.js";
-import {
-    addToWatchlist,
-    clearHistory,
-    getHistory,
-    getWatchlist,
-    isInWatchlist,
-    removeFromWatchlist,
-    STORAGE_CHANGE_EVENT
-} from "./storage.js";
 
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p/";
@@ -50,7 +40,6 @@ function logoSize() {
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
-let heroStatusKey = "";
 
 // Send an authenticated request to TMDB using either a bearer token or API key.
 async function tmdb(path, params = {}) {
@@ -187,17 +176,10 @@ async function loadFeaturedMovie(index) {
     const movie = await getFeaturedDetails(index);
 
     currentFeaturedRef = {
-        id: movie.id || featuredConfig.id,
-        mediaType: featuredConfig.mediaType || "movie",
-        title: movie.title || movie.name || "Untitled",
-        posterPath: movie.poster_path,
-        backdropPath: movie.backdrop_path,
-        releaseDate: movie.release_date || movie.first_air_date || "",
-        voteAverage: movie.vote_average,
-        overview: movie.overview
+        id: featuredConfig.id,
+        mediaType: featuredConfig.mediaType || "movie"
     };
 
-    syncWatchlistControls();
     renderFeaturedMovie(movie, featuredConfig);
     warmFeaturedNeighbors(index);
 }
@@ -209,29 +191,6 @@ function imageUrl(path, size) {
         : "";
 }
 
-function detailsUrl(id, mediaType) {
-    const type = mediaType === "tv" ? "tv" : "movie";
-    return `movie.html?id=${encodeURIComponent(id)}&type=${type}`;
-}
-
-// The card stays an <article> because it can contain its own watchlist
-// button. A stretched link gives the whole card native link behaviour
-// without nesting interactive controls.
-function attachDetailsLink(card, media, title) {
-    const id = Number(media?.id);
-    const mediaType = media?.media_type || media?.mediaType || media?.type;
-
-    if (!Number.isSafeInteger(id) || id <= 0 || !["movie", "tv"].includes(mediaType)) {
-        return;
-    }
-
-    const link = document.createElement("a");
-    link.className = "media-card-link";
-    link.href = detailsUrl(id, mediaType);
-    link.setAttribute("aria-label", `View details for ${title}`);
-    card.append(link);
-}
-
 // Filled rating star with standard grade, weight and optical size.
 function createStarIcon(extraClass = "") {
     const icon = document.createElement("span");
@@ -239,442 +198,6 @@ function createStarIcon(extraClass = "") {
     icon.setAttribute("aria-hidden", "true");
     icon.textContent = "star";
     return icon;
-}
-
-function toStoredMedia(media) {
-    return {
-        id: media?.id,
-        mediaType: media?.mediaType || media?.media_type || media?.type,
-        title: media?.title || media?.name,
-        posterPath: media?.posterPath || media?.poster_path,
-        backdropPath: media?.backdropPath || media?.backdrop_path,
-        releaseDate: media?.releaseDate || media?.release_date || media?.first_air_date,
-        voteAverage: media?.voteAverage ?? media?.vote_average,
-        overview: media?.overview
-    };
-}
-
-function createWatchlistButton(media) {
-    const storedMedia = toStoredMedia(media);
-
-    if (!storedMedia.id || !["movie", "tv"].includes(storedMedia.mediaType)) {
-        return null;
-    }
-
-    const button = document.createElement("button");
-    const icon = document.createElement("span");
-
-    button.type = "button";
-    button.className = "media-save-button";
-    button.dataset.watchlistKey = `${storedMedia.mediaType}:${storedMedia.id}`;
-    button.dataset.title = storedMedia.title || "";
-    const saved = isInWatchlist(storedMedia);
-    button.setAttribute("aria-pressed", String(saved));
-
-    icon.className = "material-symbols-rounded";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = "favorite";
-    button.append(icon);
-    updateWatchlistButton(button, saved, storedMedia.title);
-
-    button.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const fromLibrary = Boolean(event.currentTarget.closest("#library-grid"));
-        const wasSaved = isInWatchlist(storedMedia);
-        const result = wasSaved
-            ? removeFromWatchlist(storedMedia)
-            : addToWatchlist(storedMedia);
-
-        if (!result.ok) {
-            announceLibraryStatus(
-                t("This title could not be updated in your watchlist.")
-            );
-            return;
-        }
-
-        const titleLabel = storedMedia.title || t("Untitled");
-        const resultKey = result.persisted
-            ? wasSaved
-                ? "{title} removed from your watchlist."
-                : "{title} added to your watchlist."
-            : "{title} is updated for this tab only; browser storage is unavailable.";
-
-        announceLibraryStatus(t(resultKey, { title: titleLabel }));
-        syncWatchlistControls();
-
-        if (wasSaved && fromLibrary) {
-            const nextControl = document.querySelector(
-                "#library-grid .media-save-button, [data-library-collection='watchlist']"
-            );
-            nextControl?.focus();
-        }
-    });
-
-    return button;
-}
-
-function updateWatchlistButton(button, saved, title) {
-    const titleLabel = title || t("Untitled");
-
-    button.setAttribute("aria-pressed", String(saved));
-    button.setAttribute(
-        "aria-label",
-        t(
-            saved
-                ? "Remove from watchlist: {title}"
-                : "Add to watchlist: {title}",
-            { title: titleLabel }
-        )
-    );
-    button.title = t(
-        saved ? "Remove from watchlist" : "Add to watchlist"
-    );
-}
-
-function syncWatchlistControls() {
-    const savedKeys = new Set(
-        getWatchlist().map(item => `${item.mediaType}:${item.id}`)
-    );
-
-    document.querySelectorAll(".media-save-button").forEach(button => {
-        updateWatchlistButton(
-            button,
-            savedKeys.has(button.dataset.watchlistKey),
-            button.dataset.title
-        );
-    });
-
-    const heroButton = document.querySelector("#hero-watchlist-button");
-
-    if (heroButton && currentFeaturedRef) {
-        const saved = savedKeys.has(
-            `${currentFeaturedRef.mediaType}:${currentFeaturedRef.id}`
-        );
-        const label = heroButton.querySelector(".hero-watchlist-label");
-
-        heroButton.setAttribute("aria-pressed", String(saved));
-        heroButton.setAttribute(
-            "aria-label",
-            t(
-                saved
-                    ? "Remove {title} from watchlist"
-                    : "Add {title} to watchlist",
-                { title: currentFeaturedRef.title || t("Untitled") }
-            )
-        );
-
-        if (label) {
-            label.textContent = t(saved ? "In Watchlist" : "Watchlist");
-        }
-    }
-}
-
-let activeLibraryCollection = "watchlist";
-let libraryStatusTimer = 0;
-const TOAST_EVENT = "bastet:toast";
-
-function finishLibraryStatusExit(event) {
-    const status = event.currentTarget;
-
-    if (event.target !== status || !status.classList.contains("is-exiting")) {
-        return;
-    }
-
-    status.hidden = true;
-    status.classList.remove("is-exiting");
-}
-
-function announceLibraryStatus(message) {
-    const status = document.querySelector("#library-feedback");
-
-    if (!status) {
-        return;
-    }
-
-    window.clearTimeout(libraryStatusTimer);
-    status.classList.remove("is-exiting");
-    status.hidden = true;
-    void status.offsetWidth;
-    status.textContent = message;
-    status.hidden = false;
-    libraryStatusTimer = window.setTimeout(() => {
-        status.classList.add("is-exiting");
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            status.hidden = true;
-            status.classList.remove("is-exiting");
-        }
-    }, 4000);
-}
-
-function clearLibraryStatus() {
-    window.clearTimeout(libraryStatusTimer);
-    libraryStatusTimer = 0;
-
-    const status = document.querySelector("#library-feedback");
-
-    if (!status) {
-        return;
-    }
-
-    status.hidden = true;
-    status.classList.remove("is-exiting");
-    status.textContent = "";
-}
-
-window.addEventListener(TOAST_EVENT, event => {
-    if (event.detail?.clear === true) {
-        clearLibraryStatus();
-        return;
-    }
-
-    const message = event.detail?.message;
-
-    if (typeof message !== "string" || !message.trim()) {
-        console.error("Toast event must include a non-empty message.");
-        return;
-    }
-
-    announceLibraryStatus(message);
-});
-
-function renderLibrary() {
-    const grid = document.querySelector("#library-grid");
-
-    if (!grid) {
-        return;
-    }
-
-    const watchlist = getWatchlist();
-    const history = getHistory();
-    const records = activeLibraryCollection === "history" ? history : watchlist;
-    syncLibraryCards(records, activeLibraryCollection);
-    updateLibrarySummary(watchlist, history);
-}
-
-function formatViewedDate(value) {
-    const viewedDate = new Date(value);
-
-    if (!Number.isFinite(viewedDate.getTime())) {
-        return "";
-    }
-
-    return t("Viewed {date}", {
-        date: viewedDate.toLocaleDateString(
-            document.documentElement.lang || "en"
-        )
-    });
-}
-
-// Viewed dates are formatted at render time, so existing history cards
-// need their labels refreshed after a language change.
-function refreshLibraryDates() {
-    document.querySelectorAll(".library-viewed-date[data-viewed-at]")
-        .forEach(label => {
-            label.textContent = formatViewedDate(label.dataset.viewedAt);
-        });
-}
-
-function createLibraryCard(record, collection) {
-    const card = createMediaCard({
-        id: record.id,
-        media_type: record.mediaType,
-        title: record.title,
-        poster_path: record.posterPath,
-        backdrop_path: record.backdropPath,
-        release_date: record.releaseDate,
-        vote_average: record.voteAverage,
-        overview: record.overview
-    });
-
-    card.dataset.libraryKey = `${record.mediaType}:${record.id}`;
-
-    if (collection === "history" && record.viewedAt) {
-        const details = card.querySelector(".media-card-details");
-        const viewedLabel = formatViewedDate(record.viewedAt);
-
-        if (details && viewedLabel) {
-            const date = document.createElement("small");
-            date.className = "library-viewed-date";
-            date.dataset.viewedAt = record.viewedAt;
-            date.textContent = viewedLabel;
-            details.append(date);
-        }
-    }
-
-    fitCardTitle(card);
-    return card;
-}
-
-function syncLibraryCards(records, collection) {
-    const grid = document.querySelector("#library-grid");
-
-    if (!grid) {
-        return;
-    }
-
-    const recordsByKey = new Map(
-        records.map(record => [`${record.mediaType}:${record.id}`, record])
-    );
-    const existingCards = new Map(
-        [...grid.children]
-            .filter(card => card.dataset.libraryKey)
-            .map(card => [card.dataset.libraryKey, card])
-    );
-
-    existingCards.forEach((card, key) => {
-        if (!recordsByKey.has(key)) {
-            card.remove();
-            existingCards.delete(key);
-        }
-    });
-
-    records.forEach((record, index) => {
-        const key = `${record.mediaType}:${record.id}`;
-        let card = existingCards.get(key);
-
-        if (!card) {
-            card = createLibraryCard(record, collection);
-            existingCards.set(key, card);
-        }
-
-        const cardAtIndex = grid.children[index] || null;
-
-        if (cardAtIndex !== card) {
-            grid.insertBefore(card, cardAtIndex);
-        }
-    });
-}
-
-function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()) {
-    const watchlistCount = document.querySelector("#library-watchlist-count");
-    const historyCount = document.querySelector("#library-history-count");
-    const clearHistoryButton = document.querySelector("#library-clear-history");
-    const activeCount = activeLibraryCollection === "history"
-        ? history.length
-        : watchlist.length;
-    const grid = document.querySelector("#library-grid");
-
-    if (watchlistCount) {
-        watchlistCount.textContent = String(watchlist.length);
-    }
-
-    if (historyCount) {
-        historyCount.textContent = String(history.length);
-    }
-
-    document.querySelectorAll("[data-library-collection]").forEach(button => {
-        const selected = button.dataset.libraryCollection === activeLibraryCollection;
-        button.classList.toggle("is-active", selected);
-        button.setAttribute("aria-pressed", String(selected));
-    });
-
-    if (clearHistoryButton) {
-        clearHistoryButton.hidden =
-            activeLibraryCollection !== "history" || history.length === 0;
-        clearHistoryButton.disabled = history.length === 0;
-    }
-
-    if (grid) {
-        grid.hidden = activeCount === 0;
-    }
-
-    document.querySelector("#library-empty-watchlist").hidden =
-        activeLibraryCollection !== "watchlist" || watchlist.length > 0;
-    document.querySelector("#library-empty-history").hidden =
-        activeLibraryCollection !== "history" || history.length > 0;
-}
-
-function bindLibraryControls() {
-    const libraryFeedback = document.querySelector("#library-feedback");
-    libraryFeedback?.addEventListener("animationend", finishLibraryStatusExit);
-    libraryFeedback?.addEventListener("animationcancel", finishLibraryStatusExit);
-
-    document.querySelectorAll("[data-library-collection]").forEach(button => {
-        button.addEventListener("click", () => {
-            activeLibraryCollection = button.dataset.libraryCollection;
-            renderLibrary();
-        });
-    });
-
-    document.querySelector("#library-clear-history")?.addEventListener("click", () => {
-        const result = clearHistory();
-
-        if (!result.ok) {
-            announceLibraryStatus(
-                t("Viewing history could not be cleared.")
-            );
-            return;
-        }
-
-        announceLibraryStatus(
-            t(
-                result.persisted
-                    ? "Viewing history cleared."
-                    : "Viewing history cleared for this tab only; browser storage is unavailable."
-            )
-        );
-        document.querySelector("[data-library-collection='history']")?.focus();
-    });
-
-    document.querySelector("#hero-watchlist-button")?.addEventListener("click", () => {
-        if (!currentFeaturedRef) {
-            announceLibraryStatus(t("The featured title is still loading."));
-            return;
-        }
-
-        const storedMedia = toStoredMedia(currentFeaturedRef);
-        const wasSaved = isInWatchlist(storedMedia);
-        const result = wasSaved
-            ? removeFromWatchlist(storedMedia)
-            : addToWatchlist(storedMedia);
-
-        if (!result.ok) {
-            announceLibraryStatus(
-                t("This title could not be updated in your watchlist.")
-            );
-            return;
-        }
-
-        const resultKey = result.persisted
-            ? wasSaved
-                ? "{title} removed from your watchlist."
-                : "{title} added to your watchlist."
-            : "{title} is updated for this tab only; browser storage is unavailable.";
-
-        announceLibraryStatus(
-            t(resultKey, {
-                title: currentFeaturedRef.title || t("Untitled")
-            })
-        );
-        syncWatchlistControls();
-    });
-
-    window.addEventListener(STORAGE_CHANGE_EVENT, event => {
-        const collection = event.detail?.collection;
-
-        if (!["watchlist", "history"].includes(collection)) {
-            return;
-        }
-
-        if (collection === "watchlist") {
-            syncWatchlistControls();
-        }
-
-        const watchlist = getWatchlist();
-        const history = getHistory();
-        updateLibrarySummary(watchlist, history);
-
-        if (!document.querySelector("#library").hidden &&
-            activeLibraryCollection === collection) {
-            syncLibraryCards(collection === "history" ? history : watchlist, collection);
-        }
-    });
-
-    renderLibrary();
-    syncWatchlistControls();
 }
 
 function createMediaCard(media, options = {}) {
@@ -688,8 +211,8 @@ function createMediaCard(media, options = {}) {
     const isContinue = Number.isFinite(progress);
     const isUpcoming = Boolean(upcoming);
 
-    const title = media.title || media.name || t("Untitled");
-    const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
+    const title = media.title || media.name || "Untitled";
+    const releaseDate = media.release_date || media.first_air_date || "";
 
     const card = document.createElement("article");
     card.className = `media-card ${
@@ -700,8 +223,8 @@ function createMediaCard(media, options = {}) {
     artwork.className = "media-art";
 
     const posterPath = isContinue || isUpcoming
-        ? bannerPath || media.backdrop_path || media.backdropPath || media.poster_path || media.posterPath
-        : media.poster_path || media.posterPath || media.backdrop_path || media.backdropPath;
+        ? bannerPath || media.backdrop_path || media.poster_path
+        : media.poster_path || media.backdrop_path;
 
     if (posterPath) {
         const image = document.createElement("img");
@@ -711,16 +234,13 @@ function createMediaCard(media, options = {}) {
             posterPath,
             isContinue || isUpcoming ? CONTINUE_BANNER_SIZE : CARD_POSTER_SIZE
         );
-        image.alt = t(
-            isContinue || isUpcoming ? "{title} backdrop" : "{title} poster",
-            { title }
-        );
+        image.alt = `${title} ${isContinue || isUpcoming ? "backdrop" : "poster"}`;
         image.loading = "lazy";
         image.decoding = "async";
 
         artwork.append(image);
     } else {
-        artwork.textContent = t("Artwork unavailable");
+        artwork.textContent = "Artwork unavailable";
     }
 
     const year = releaseDate.slice(0, 4) || "—";
@@ -768,7 +288,6 @@ function createMediaCard(media, options = {}) {
         }
 
         card.append(artwork);
-        attachDetailsLink(card, media, title);
 
         return card;
     }
@@ -845,7 +364,6 @@ function createMediaCard(media, options = {}) {
         artwork.append(track);
 
         card.append(artwork);
-        attachDetailsLink(card, media, title);
 
         return card;
     }
@@ -862,18 +380,11 @@ function createMediaCard(media, options = {}) {
     metadata.append(
         `${year} · `,
         createStarIcon(),
-        ` ${Number(media.vote_average ?? media.voteAverage ?? 0).toFixed(1)}`
+        ` ${Number(media.vote_average || 0).toFixed(1)}`
     );
 
     details.append(heading, metadata);
-    const watchlistButton = createWatchlistButton(media);
-
-    if (watchlistButton) {
-        artwork.append(watchlistButton);
-    }
-
     card.append(artwork, details);
-    attachDetailsLink(card, media, title);
 
     return card;
 }
@@ -943,12 +454,10 @@ function formatRuntime(minutes) {
     const mins = total % 60;
 
     if (hours <= 0) {
-        return t("{minutes}m", { minutes: mins });
+        return `${mins}m`;
     }
 
-    return mins === 0
-        ? t("{hours}h", { hours })
-        : t("{hours}h {minutes}m", { hours, minutes: mins });
+    return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
 // Remaining watch time for a partially watched title (progress is a
@@ -966,7 +475,7 @@ function formatTimeLeft(runtimeMinutes, progressPercent) {
     const remaining = Math.round(runtimeMinutes * (1 - watched / 100));
     const formatted = formatRuntime(remaining);
 
-    return formatted ? t("{time} left", { time: formatted }) : "";
+    return formatted ? `${formatted} left` : "";
 }
 
 // Air-date countdown for upcoming episode cards: "Airs today",
@@ -988,14 +497,14 @@ function formatAirLabel(airDate) {
     const days = Math.round((airUtc - todayUtc) / 86400000);
 
     if (days <= 0) {
-        return t("Airs today");
+        return "Airs today";
     }
 
     if (days === 1) {
-        return t("Airs tomorrow");
+        return "Airs tomorrow";
     }
 
-    return t("Airs in {days} days", { days });
+    return `Airs in ${days} Days`;
 }
 
 // ── Episode banners ──────────────────────────────────────────────
@@ -1077,7 +586,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
         movie.name ||
         featuredConfig?.title ||
         featuredConfig?.query ||
-        t("Untitled");
+        "Untitled";
     title.textContent = displayTitle;
     title.hidden = false;
 
@@ -1087,10 +596,16 @@ function renderFeaturedMovie(movie, featuredConfig) {
     logo.alt = "";
     logo.onerror = null;
 
-    const backdrop = movie.backdrop_path
-        ? `url("${imageUrl(movie.backdrop_path, backdropSize())}")`
-        : "none";
-    hero.style.setProperty("--hero-backdrop", backdrop);
+    const backdrop = movie.backdrop_path;
+
+    if (backdrop) {
+        hero.style.setProperty(
+            "--hero-backdrop",
+            `url("${imageUrl(backdrop, backdropSize())}")`
+        );
+    } else {
+        hero.style.removeProperty("--hero-backdrop");
+    }
 
     // Prefer an English logo, then a language-neutral logo, then any logo.
     const logos = movie.images?.logos || [];
@@ -1102,7 +617,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     if (selectedLogo?.file_path) {
         logo.src = imageUrl(selectedLogo.file_path, logoSize());
-        logo.alt = t("{title} logo", { title: displayTitle });
+        logo.alt = `${displayTitle} logo`;
         logo.hidden = false;
         title.hidden = true;
 
@@ -1124,7 +639,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
         if (startYear) {
             yearElement.textContent = isOngoing
-                ? `${startYear}–${t("Present")}`
+                ? `${startYear}–Present`
                 : endYear && endYear !== startYear
                     ? `${startYear}–${endYear}`
                     : startYear;
@@ -1146,7 +661,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     const displayGenres = genreNames.length > 0
         ? genreNames
-        : [t(mediaType === "tv" ? "TV Show" : "Movie")];
+        : [mediaType === "tv" ? "TV Show" : "Movie"];
 
     displayGenres.forEach(name => {
         const tag = document.createElement("span");
@@ -1161,18 +676,23 @@ function renderFeaturedMovie(movie, featuredConfig) {
         : movie.episode_run_time?.[0];
     const runtimeText = formatRuntime(runtimeMinutes);
     const runtimeElement = document.querySelector("#featured-runtime");
-    const runtimeSeparator = document.querySelector("#featured-runtime-separator");
 
     if (runtimeElement) {
-        runtimeElement.textContent = runtimeText || "";
+        runtimeElement.textContent = runtimeText ? `• ${runtimeText}` : "";
         runtimeElement.hidden = !runtimeText;
-    }
-    if (runtimeSeparator) {
-        runtimeSeparator.hidden = !runtimeText;
     }
 
     document.querySelector("#featured-synopsis").textContent =
-        movie.overview || t("No synopsis is available.");
+        movie.overview || "No synopsis is available.";
+
+    const heroCopy = document.querySelector(".hero-copy");
+
+    heroCopy.classList.remove("hero-content-enter");
+
+    // Restart the animation for each newly rendered movie.
+    void heroCopy.offsetWidth;
+
+    heroCopy.classList.add("hero-content-enter");
 }
 
 function updateCarouselDots(activeIndex) {
@@ -1248,12 +768,12 @@ function createCarouselDots(activeIndex = currentFeaturedIndex) {
         const title = featuredMovie.title ||
             featuredMovie.name ||
             featuredMovie.query ||
-            t("Featured item {index}", { index: index + 1 });
+            `featured item ${index + 1}`;
 
         const dot = document.createElement("button");
         dot.type = "button";
         dot.className = "hero-dot";
-        dot.setAttribute("aria-label", t("Show {title}", { title }));
+        dot.setAttribute("aria-label", `Show ${title}`);
 
         if (index === activeIndex) {
             dot.setAttribute("aria-current", "true");
@@ -1272,85 +792,6 @@ function createCarouselDots(activeIndex = currentFeaturedIndex) {
     scrollActiveDotIntoView(dotsContainer, activeIndex, "auto");
 }
 
-function waitForHeroTransition(heroElement, pseudoElement) {
-    return new Promise(resolve => {
-        let timeoutId;
-
-        const finish = () => {
-            clearTimeout(timeoutId);
-            heroElement.removeEventListener("transitionend", handleTransitionEnd);
-            resolve();
-        };
-
-        const handleTransitionEnd = event => {
-            if (
-                event.target === heroElement &&
-                event.pseudoElement === pseudoElement &&
-                event.propertyName === "transform"
-            ) {
-                finish();
-            }
-        };
-
-        heroElement.addEventListener("transitionend", handleTransitionEnd);
-        timeoutId = setTimeout(finish, 700);
-    });
-}
-
-function waitForHeroAnimation(element, animationName) {
-    return new Promise(resolve => {
-        let timeoutId;
-
-        const finish = () => {
-            clearTimeout(timeoutId);
-            element.removeEventListener("animationend", handleAnimationEnd);
-            resolve();
-        };
-
-        const handleAnimationEnd = event => {
-            if (event.target === element && event.animationName === animationName) {
-                finish();
-            }
-        };
-
-        element.addEventListener("animationend", handleAnimationEnd);
-        timeoutId = setTimeout(finish, 900);
-    });
-}
-
-function createOutgoingHeroCopy(heroElement) {
-    const currentCopy = heroElement.querySelector(".hero-copy");
-    const copyRect = currentCopy.getBoundingClientRect();
-    const heroRect = heroElement.getBoundingClientRect();
-    const outgoingCopy = currentCopy.cloneNode(true);
-
-    outgoingCopy.classList.add("hero-copy--outgoing");
-    outgoingCopy.setAttribute("aria-hidden", "true");
-    outgoingCopy.setAttribute("inert", "");
-    outgoingCopy.querySelectorAll("[id]").forEach(element => {
-        element.removeAttribute("id");
-    });
-    outgoingCopy.querySelectorAll("button").forEach(button => {
-        button.disabled = true;
-    });
-
-    outgoingCopy.style.position = "absolute";
-    outgoingCopy.style.left = `${copyRect.left - heroRect.left}px`;
-    outgoingCopy.style.top = `${copyRect.top - heroRect.top}px`;
-    outgoingCopy.style.width = `${copyRect.width}px`;
-    outgoingCopy.style.margin = "0";
-    outgoingCopy.style.translate = "0 0";
-    outgoingCopy.style.pointerEvents = "none";
-    outgoingCopy.style.willChange = "translate, opacity";
-    outgoingCopy.style.setProperty(
-        "--hero-drag-opacity",
-        getComputedStyle(currentCopy).opacity
-    );
-
-    heroElement.append(outgoingCopy);
-    return outgoingCopy;
-}
-
 async function showFeaturedMovie(index) {
     if (isFeaturedLoading || FEATURED_MOVIES.length === 0) {
         return false;
@@ -1358,16 +799,6 @@ async function showFeaturedMovie(index) {
 
     const nextIndex =
         (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
-    if (nextIndex === currentFeaturedIndex) {
-        return true;
-    }
-
-    const heroElement = document.querySelector("#featured-hero");
-    const heroCopy = heroElement.querySelector(".hero-copy");
-    const direction = Math.sign(index - currentFeaturedIndex) || 1;
-    const reduceMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-    ).matches;
 
     const previousButton = document.querySelector("#hero-prev");
     const nextButton = document.querySelector("#hero-next");
@@ -1392,108 +823,23 @@ async function showFeaturedMovie(index) {
         status.hidden = true;
     }
 
-    let outgoingCopy = null;
-
     try {
-        const movie = await getFeaturedDetails(nextIndex);
-
-        if (!reduceMotion) {
-            const nextBackdrop = movie.backdrop_path
-                ? `url("${imageUrl(movie.backdrop_path, backdropSize())}")`
-                : "none";
-            const outgoingBackdrop =
-                heroElement.style.getPropertyValue("--hero-backdrop") || "none";
-            const dragOffset = Number.parseFloat(
-                heroElement.style.getPropertyValue("--hero-drag-offset")
-            ) || 0;
-            const backgroundDragOffset = Number.parseFloat(
-                heroElement.style.getPropertyValue(
-                    "--hero-background-drag-offset"
-                )
-            ) || 0;
-            const slideOffset = direction > 0 ? "24px" : "-24px";
-            const slideOutOffset = direction > 0
-                ? `${Math.min(-12, backgroundDragOffset - 12)}px`
-                : `${Math.max(12, backgroundDragOffset + 12)}px`;
-            const copyInOffset = direction > 0 ? "24px" : "-24px";
-            const copyOutOffset = direction > 0
-                ? `${Math.min(-14, dragOffset - 14)}px`
-                : `${Math.max(14, dragOffset + 14)}px`;
-
-            heroElement.style.setProperty(
-                "--hero-backdrop-outgoing",
-                outgoingBackdrop
-            );
-            heroElement.style.setProperty("--hero-backdrop-next", nextBackdrop);
-            heroElement.style.setProperty("--hero-slide-offset", slideOffset);
-            heroElement.style.setProperty("--hero-slide-out-offset", slideOutOffset);
-            heroElement.style.setProperty("--hero-copy-in-offset", copyInOffset);
-            heroElement.style.setProperty("--hero-copy-out-offset", copyOutOffset);
-            outgoingCopy = createOutgoingHeroCopy(heroElement);
-            heroElement.classList.add("is-content-staged");
-        }
-
         await loadFeaturedMovie(nextIndex);
 
         currentFeaturedIndex = nextIndex;
         updateCarouselDots(currentFeaturedIndex);
-
-        if (!reduceMotion) {
-            await new Promise(resolve => requestAnimationFrame(() =>
-                requestAnimationFrame(() => {
-                    resetHeroDragVisual();
-                    heroElement.classList.add(
-                        "is-transitioning-out",
-                        "is-background-transitioning-in",
-                        "is-content-transitioning-in"
-                    );
-                    heroElement.classList.remove("is-content-staged");
-                    resolve();
-                })
-            ));
-            const outgoingCopyAnimation = outgoingCopy
-                ? waitForHeroAnimation(outgoingCopy, "hero-copy-exit")
-                : Promise.resolve();
-            await Promise.all([
-                waitForHeroTransition(heroElement, "::before"),
-                waitForHeroTransition(heroElement, "::after"),
-                outgoingCopyAnimation,
-                waitForHeroAnimation(
-                    heroCopy.querySelector(".hero-actions"),
-                    "hero-element-enter"
-                )
-            ]);
-        }
 
         return true;
     } catch (error) {
         console.error(error);
 
         if (status) {
-            heroStatusKey = error.message;
-            status.textContent = t(heroStatusKey);
+            status.textContent = error.message;
             status.hidden = false;
         }
 
         return false;
     } finally {
-        resetHeroDragVisual();
-        heroElement.classList.remove(
-            "is-transitioning-out",
-            "is-background-transitioning-in",
-            "is-content-transitioning-in",
-            "is-content-staged"
-        );
-        outgoingCopy?.remove();
-        [
-            "--hero-backdrop-outgoing",
-            "--hero-backdrop-next",
-            "--hero-slide-offset",
-            "--hero-slide-out-offset",
-            "--hero-copy-in-offset",
-            "--hero-copy-out-offset"
-        ].forEach(property => heroElement.style.removeProperty(property));
-
         isFeaturedLoading = false;
 
         if (previousButton) {
@@ -1523,8 +869,10 @@ document.querySelector("#hero-more-info").addEventListener("click", () => {
         return;
     }
 
-    window.location.assign(
-        detailsUrl(currentFeaturedRef.id, currentFeaturedRef.mediaType)
+    window.open(
+        `https://www.themoviedb.org/${currentFeaturedRef.mediaType}/${currentFeaturedRef.id}`,
+        "_blank",
+        "noopener"
     );
 });
 
@@ -1590,42 +938,48 @@ const HERO_SWIPE_COMMIT = 60;
 const HERO_SWIPE_FLICK = 0.45; // px per ms
 const HERO_SWIPE_RESISTANCE = 0.35;
 
+// Hero info elements: everything in .hero-copy except the action buttons,
+// so buttons stay fixed during swipe drag and fly-out animations.
+function heroInfoElements() {
+    if (!heroCopy) return [];
+    return Array.from(heroCopy.children).filter(
+        el => !el.classList.contains('hero-actions')
+    );
+}
+
 function resetHeroDragVisual() {
-    hero.style.removeProperty("--hero-drag-offset");
-    hero.style.removeProperty("--hero-drag-opacity");
-    hero.style.removeProperty("--hero-background-drag-offset");
-    heroCopy.style.willChange = "";
-}
-
-function paintHeroDrag(dx) {
-    const translatedX = (dx * HERO_SWIPE_RESISTANCE).toFixed(1);
-    const fadeOpacity = `${Math.max(0.45, 1 - Math.abs(dx) / 700)}`;
-    const scrollScale = Number.parseFloat(
-        getComputedStyle(hero).getPropertyValue("--hero-scroll-scale")
-    ) || 1;
-    const maxBackgroundOffset = Math.max(
-        0,
-        hero.clientWidth * (scrollScale - 1) / 2
-    );
-    const backgroundOffset = Math.min(
-        maxBackgroundOffset,
-        Math.max(-maxBackgroundOffset, dx * 0.12)
-    );
-
-    hero.style.setProperty("--hero-drag-offset", `${translatedX}px`);
-    hero.style.setProperty("--hero-drag-opacity", fadeOpacity);
-    hero.style.setProperty(
-        "--hero-background-drag-offset",
-        `${backgroundOffset.toFixed(1)}px`
-    );
-    heroCopy.style.willChange = "translate, opacity";
-}
-
-hero.addEventListener("pointerdown", event => {
-    if (isFeaturedLoading) {
+    if (!heroCopy) {
         return;
     }
 
+    heroInfoElements().forEach(el => {
+        el.style.transition = "";
+        el.style.transform = "";
+        el.style.opacity = "";
+        el.style.willChange = "";
+    });
+}
+
+function paintHeroDrag(dx) {
+    if (!heroCopy) {
+        return;
+    }
+
+    // The entrance animation would override the drag transform.
+    heroCopy.classList.remove("hero-content-enter");
+
+    const translatedX = (dx * HERO_SWIPE_RESISTANCE).toFixed(1);
+    const fadeOpacity = `${Math.max(0.45, 1 - Math.abs(dx) / 700)}`;
+
+    heroInfoElements().forEach(el => {
+        el.style.transition = "none";
+        el.style.willChange = "transform, opacity";
+        el.style.transform = `translate3d(${translatedX}px, 0, 0)`;
+        el.style.opacity = fadeOpacity;
+    });
+}
+
+hero.addEventListener("pointerdown", event => {
     if (event.pointerType === "mouse" && event.button !== 0) {
         return;
     }
@@ -1635,7 +989,6 @@ hero.addEventListener("pointerdown", event => {
     }
 
     clearTimeout(heroSnapTimer);
-    hero.classList.remove("is-drag-snapping");
     resetHeroDragVisual();
 
     // Capture the pointer so move/up/cancel keep reaching the hero
@@ -1716,18 +1069,38 @@ function endHeroSwipe(event) {
     if (commit && !isFeaturedLoading) {
         const direction = dx < 0 ? 1 : -1;
 
+        if (heroCopy && !reduceMotion) {
+            // Fly the old info out; the action buttons stay in place.
+            heroInfoElements().forEach(el => {
+                el.style.transition =
+                    "transform 200ms cubic-bezier(0.3, 0, 1, 1), opacity 200ms cubic-bezier(0.3, 0, 1, 1)";
+                el.style.transform =
+                    `translate3d(${direction * 110}px, 0, 0)`;
+                el.style.opacity = "0";
+            });
+        } else {
+            resetHeroDragVisual();
+        }
+
         showFeaturedMovie(currentFeaturedIndex + direction)
             .finally(resetHeroDragVisual);
     } else if (heroCopy && !reduceMotion) {
-        hero.classList.add("is-drag-snapping");
-        resetHeroDragVisual();
+        // Spring back to rest.
+        heroInfoElements().forEach(el => {
+            el.style.transition =
+                "transform 250ms cubic-bezier(0.2, 0, 0, 1), opacity 250ms cubic-bezier(0.2, 0, 0, 1)";
+            el.style.transform = "";
+            el.style.opacity = "";
+        });
 
         heroSnapTimer = setTimeout(() => {
             if (heroCopy && !heroSwiping) {
-                hero.classList.remove("is-drag-snapping");
-                resetHeroDragVisual();
+                heroInfoElements().forEach(el => {
+                    el.style.transition = "";
+                    el.style.willChange = "";
+                });
             }
-        }, 320);
+        }, 280);
     } else {
         resetHeroDragVisual();
     }
@@ -1752,69 +1125,14 @@ document.querySelectorAll(".shelf-arrow").forEach(button => {
     });
 });
 
-let continueWatchingItems = [];
-let continueWatchingState = "idle";
-
-// Rendering is separate from fetching so a language change can refresh the
-// shelf without another TMDB request.
-function renderContinueWatching({ animate = true } = {}) {
-    const container = document.querySelector("#continue-track");
-
-    if (!container || continueWatchingState === "idle") {
-        return;
-    }
-
-    container.replaceChildren();
-
-    if (continueWatchingState === "empty") {
-        container.textContent = t("No Continue Watching titles available.");
-        return;
-    }
-
-    if (continueWatchingState === "error") {
-        container.textContent = t("Unable to load Continue Watching titles.");
-        return;
-    }
-
-    continueWatchingItems.forEach(({ media, progress, bannerPath, upcoming, episode }, index) => {
-        const card = createMediaCard(media, {
-            progress,
-            bannerPath,
-            upcoming,
-            episode,
-            // Recompute so the badge follows a language change too.
-            airLabel: upcoming && episode?.air_date
-                ? formatAirLabel(episode.air_date)
-                : ""
-        });
-
-        if (animate) {
-            card.style.animationDelay = `${index * 35}ms`;
-        }
-
-        container.append(card);
-        fitCardTitle(card);
-
-        const fill = card.querySelector(".media-progress-fill");
-
-        if (fill?.dataset.targetWidth) {
-            // Two frames: paint the 0% state, then draw to target
-            // so the width transition always runs.
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    fill.style.width = fill.dataset.targetWidth;
-                });
-            });
-        }
-    });
-}
-
 async function loadContinueWatching() {
     const container = document.querySelector("#continue-track");
 
     if (!container) {
         return;
     }
+
+    container.replaceChildren();
 
     try {
         const results = await Promise.all(
@@ -1848,6 +1166,7 @@ async function loadContinueWatching() {
                             media: withType,
                             upcoming: true,
                             episode,
+                            airLabel: formatAirLabel(episode.air_date),
                             bannerPath: still || withType.backdrop_path || ""
                         };
                     }
@@ -1875,49 +1194,40 @@ async function loadContinueWatching() {
 
         const validItems = results.filter(Boolean);
 
-        continueWatchingItems = validItems;
-        continueWatchingState = validItems.length === 0 ? "empty" : "ready";
-        renderContinueWatching();
-    } catch (error) {
-        console.error("Could not load Continue Watching titles:", error);
-        continueWatchingItems = [];
-        continueWatchingState = "error";
-        renderContinueWatching({ animate: false });
-    }
-}
-
-let trendingShelfItems = [];
-let trendingShelfState = "idle";
-
-function renderTrending({ animate = true } = {}) {
-    const container = document.querySelector("#trending-track");
-
-    if (!container || trendingShelfState === "idle") {
-        return;
-    }
-
-    container.replaceChildren();
-
-    if (trendingShelfState === "empty") {
-        container.textContent = t("No trending titles available.");
-        return;
-    }
-
-    if (trendingShelfState === "error") {
-        container.textContent = t("Unable to load trending titles.");
-        return;
-    }
-
-    trendingShelfItems.forEach((media, index) => {
-        const card = createMediaCard(media);
-
-        if (animate) {
-            card.style.animationDelay = `${index * 35}ms`;
+        if (validItems.length === 0) {
+            container.textContent = "No Continue Watching titles available.";
+            return;
         }
 
-        container.append(card);
-        fitCardTitle(card);
-    });
+        validItems.forEach(({ media, progress, bannerPath, upcoming, episode, airLabel }, index) => {
+            const card = createMediaCard(media, {
+                progress,
+                bannerPath,
+                upcoming,
+                episode,
+                airLabel
+            });
+
+            card.style.animationDelay = `${index * 35}ms`;
+            container.append(card);
+            fitCardTitle(card);
+
+            const fill = card.querySelector(".media-progress-fill");
+
+            if (fill?.dataset.targetWidth) {
+                // Two frames: paint the 0% state, then draw to target
+                // so the width transition always runs.
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        fill.style.width = fill.dataset.targetWidth;
+                    });
+                });
+            }
+        });
+    } catch (error) {
+        console.error("Could not load Continue Watching titles:", error);
+        container.textContent = "Unable to load Continue Watching titles.";
+    }
 }
 
 async function loadTrending() {
@@ -1927,71 +1237,48 @@ async function loadTrending() {
         return;
     }
 
+    container.replaceChildren();
+
     try {
         const data = await tmdb("/trending/all/week", {
             language: TMDB_LANGUAGE
         });
 
-        const items = (data.results || [])
+        const trendingItems = (data.results || [])
             .filter(media =>
                 ["movie", "tv"].includes(media.media_type) &&
                 media.poster_path
             )
             .slice(0, 14);
 
-        trendingShelfItems = items;
-        trendingShelfState = items.length === 0 ? "empty" : "ready";
-        renderTrending();
+        if (trendingItems.length === 0) {
+            container.textContent = "No trending titles available.";
+            return;
+        }
+
+        trendingItems.forEach((media, index) => {
+            const card = createMediaCard(media);
+
+            card.style.animationDelay = `${index * 35}ms`;
+            container.append(card);
+            fitCardTitle(card);
+        });
     } catch (error) {
         console.error("Could not load trending titles:", error);
-        trendingShelfItems = [];
-        trendingShelfState = "error";
-        renderTrending({ animate: false });
+        container.textContent = "Unable to load trending titles.";
     }
 }
 
 // Mirrors the TMDB website's "new on streaming" discover preset:
 // latest releases available on streaming in the configured region.
-let newStreamingItems = [];
-let newStreamingState = "idle";
-
-function renderNewOnStreaming({ animate = true } = {}) {
-    const container = document.querySelector("#new-track");
-
-    if (!container || newStreamingState === "idle") {
-        return;
-    }
-
-    container.replaceChildren();
-
-    if (newStreamingState === "empty") {
-        container.textContent = t("No new streaming titles available.");
-        return;
-    }
-
-    if (newStreamingState === "error") {
-        container.textContent = t("Unable to load new streaming titles.");
-        return;
-    }
-
-    newStreamingItems.forEach((media, index) => {
-        const card = createMediaCard(media);
-
-        if (animate) {
-            card.style.animationDelay = `${index * 35}ms`;
-        }
-
-        container.append(card);
-        fitCardTitle(card);
-    });
-}
-
 async function loadNewOnStreaming() {
     const container = document.querySelector("#new-track");
 
     if (!container) {
         return;
     }
+
+    container.replaceChildren();
 
     try {
         const today = new Date().toISOString().slice(0, 10);
@@ -2007,19 +1294,26 @@ async function loadNewOnStreaming() {
             with_watch_monetization_types: "flatrate"
         });
 
-        const items = (data.results || [])
+        const newItems = (data.results || [])
             .filter(media => media.poster_path)
             .map(media => ({ ...media, media_type: "movie" }))
             .slice(0, 14);
 
-        newStreamingItems = items;
-        newStreamingState = items.length === 0 ? "empty" : "ready";
-        renderNewOnStreaming();
+        if (newItems.length === 0) {
+            container.textContent = "No new streaming titles available.";
+            return;
+        }
+
+        newItems.forEach((media, index) => {
+            const card = createMediaCard(media);
+
+            card.style.animationDelay = `${index * 35}ms`;
+            container.append(card);
+            fitCardTitle(card);
+        });
     } catch (error) {
         console.error("Could not load new streaming titles:", error);
-        newStreamingItems = [];
-        newStreamingState = "error";
-        renderNewOnStreaming({ animate: false });
+        container.textContent = "Unable to load new streaming titles.";
     }
 }
 
@@ -2359,8 +1653,6 @@ function navigateToCurrentView() {
         });
     }
 
-    updateHeroScrollEffect();
-
     // Fresh menu, full pill.
     document.querySelector(".sidebar")?.classList.remove("is-compact");
     lastScrollY = window.scrollY;
@@ -2373,10 +1665,6 @@ function navigateToCurrentView() {
         // Discover catalog lives inside the search view now; boot it
         // lazily on first visit. Init itself runs only once.
         queueMicrotask(() => initDiscoverView());
-    }
-
-    if (activeRoute === "library") {
-        queueMicrotask(renderLibrary);
     }
 
     // Update the active navigation link for accessibility.
@@ -2406,37 +1694,9 @@ let lastScrollY = window.scrollY;
 let navCompactRaf = 0;
 let navTravel = 0;
 let navLastDir = 0;
-const featuredHero = document.querySelector("#featured-hero");
-const heroMotionPreference = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-);
-
-function updateHeroScrollEffect(scrollY = window.scrollY) {
-    if (!featuredHero) {
-        return;
-    }
-
-    const homeView = featuredHero.closest(".page-view");
-    const effectDistance = Math.max(featuredHero.offsetHeight * 0.75, 1);
-    const progress = !homeView?.hidden && !heroMotionPreference.matches
-        ? Math.min(Math.max(scrollY / effectDistance, 0), 1)
-        : 0;
-
-    featuredHero.style.setProperty(
-        "--hero-scroll-scale",
-        (1 + progress * 0.12).toFixed(3)
-    );
-    featuredHero.style.setProperty(
-        "--hero-scroll-offset",
-        `${(progress * 6).toFixed(2)}%`
-    );
-}
-
-heroMotionPreference.addEventListener("change", () => updateHeroScrollEffect());
 
 function updateNavCompact() {
     navCompactRaf = 0;
-    updateHeroScrollEffect();
 
     const sidebar = document.querySelector(".sidebar");
 
@@ -2473,11 +1733,8 @@ window.addEventListener("scroll", () => {
     }
 }, { passive: true });
 
-window.addEventListener("resize", () => updateHeroScrollEffect(), { passive: true });
-
 window.addEventListener("hashchange", navigateToCurrentView);
 
-bindLibraryControls();
 navigateToCurrentView();
 
 // Live TMDB search for the #search view, reusing the shelf cards.
@@ -2488,54 +1745,6 @@ const searchClear = document.querySelector("#search-clear");
 
 let searchRequestId = 0;
 let searchDebounceTimer;
-let searchSnapshot = {
-    query: "",
-    matches: [],
-    total: 0,
-    state: "idle"
-};
-
-function renderSearchSnapshot() {
-    if (!searchResults || !searchStatus) {
-        return;
-    }
-
-    const { query, matches, total, state } = searchSnapshot;
-
-    searchResults.replaceChildren();
-
-    if (!query) {
-        searchStatus.textContent = t("Type above to search TMDB.");
-        return;
-    }
-
-    if (state === "searching") {
-        searchStatus.textContent = t("Searching for “{query}”…", { query });
-        return;
-    }
-
-    if (state === "empty") {
-        searchStatus.textContent = t("No results for “{query}”.", { query });
-        return;
-    }
-
-    if (state === "error") {
-        searchStatus.textContent = t("Unable to search right now. Try again.");
-        return;
-    }
-
-    searchStatus.textContent = t(
-        "Showing {shown} of {total} results for “{query}”.",
-        { shown: matches.length, total, query }
-    );
-
-    matches.forEach(media => {
-        const card = createMediaCard(media);
-
-        searchResults.append(card);
-        fitCardTitle(card);
-    });
-}
 
 async function runSearch(query) {
     const trimmed = query.trim();
@@ -2546,13 +1755,8 @@ async function runSearch(query) {
     }
 
     if (!trimmed) {
-        searchSnapshot = {
-            query: "",
-            matches: [],
-            total: 0,
-            state: "idle"
-        };
-        renderSearchSnapshot();
+        searchResults.replaceChildren();
+        searchStatus.textContent = "Type above to search TMDB.";
 
         // Query cleared: bring the browse catalog back.
         if (browseSection) {
@@ -2569,13 +1773,8 @@ async function runSearch(query) {
 
     const requestId = ++searchRequestId;
 
-    searchSnapshot = {
-        query: trimmed,
-        matches: [],
-        total: 0,
-        state: "searching"
-    };
-    renderSearchSnapshot();
+    searchResults.replaceChildren();
+    searchStatus.textContent = `Searching for “${trimmed}”…`;
 
     try {
         const data = await tmdb("/search/multi", {
@@ -2598,36 +1797,28 @@ async function runSearch(query) {
             .slice(0, 18);
 
         if (matches.length === 0) {
-            searchSnapshot = {
-                query: trimmed,
-                matches: [],
-                total: 0,
-                state: "empty"
-            };
-            renderSearchSnapshot();
+            searchStatus.textContent = `No results for “${trimmed}”.`;
             return;
         }
 
-        searchSnapshot = {
-            query: trimmed,
-            matches,
-            total: Number(data.total_results) || matches.length,
-            state: "ready"
-        };
-        renderSearchSnapshot();
+        const total = Number(data.total_results) || matches.length;
+
+        searchStatus.textContent =
+            `Showing ${matches.length} of ${total} result${total === 1 ? "" : "s"} for “${trimmed}”.`;
+
+        matches.forEach(media => {
+            const card = createMediaCard(media);
+
+            searchResults.append(card);
+            fitCardTitle(card);
+        });
     } catch (error) {
         if (requestId !== searchRequestId) {
             return;
         }
 
         console.error("Search failed:", error);
-        searchSnapshot = {
-            query: trimmed,
-            matches: [],
-            total: 0,
-            state: "error"
-        };
-        renderSearchSnapshot();
+        searchStatus.textContent = "Unable to search right now. Try again.";
     }
 }
 
@@ -2665,7 +1856,7 @@ if (searchClear) {
 }
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
-// mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
+// mood/genre filters plus a weekly spotlight. Boots lazily on first
 // visit so home loads cost nothing extra.
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
@@ -2699,11 +1890,8 @@ const DISCOVER_TV_GENRES = {
 let discoverBooted = false;
 let discoverType = "All";
 let discoverGenre = "All";
-let discoverLanguage = "All";
 let discoverRequestId = 0;
 let discoverGenreNames = null;
-let discoverCatalogItems = [];
-let discoverCatalogState = "idle";
 
 function discoverGenreName(id) {
     return discoverGenreNames?.get(Number(id)) || "";
@@ -2736,14 +1924,14 @@ async function loadDiscoverGenreNames() {
 
 function createDiscoverCard(media) {
     const isMovie = (media.media_type || "movie") !== "tv";
-    const typeLabel = t(isMovie ? "Movie" : "TV Show");
-    const title = media.title || media.name || t("Untitled");
+    const typeLabel = isMovie ? "Movie" : "TV Show";
+    const title = media.title || media.name || "Untitled";
     const releaseDate = media.release_date || media.first_air_date || "";
     const year = releaseDate.slice(0, 4) || "—";
     const rating = Number(media.vote_average || 0).toFixed(1);
     const genreName =
         discoverGenreName(media.genre_ids?.[0]) ||
-        (discoverGenre !== "All" ? t(discoverGenre) : typeLabel);
+        (discoverGenre !== "All" ? discoverGenre : typeLabel);
 
     const card = document.createElement("article");
     card.className = "movie-card";
@@ -2757,7 +1945,7 @@ function createDiscoverCard(media) {
     if (media.poster_path) {
         const image = document.createElement("img");
         image.src = imageUrl(media.poster_path, DISCOVER_POSTER_SIZE);
-        image.alt = t("{title} poster", { title });
+        image.alt = `${title} poster`;
         image.loading = "lazy";
         image.decoding = "async";
         posterWrap.append(image);
@@ -2787,46 +1975,8 @@ function createDiscoverCard(media) {
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
-    attachDetailsLink(card, media, title);
 
     return card;
-}
-
-function renderDiscoverCatalog({ animate = true } = {}) {
-    const count = discoverRoot?.querySelector("#result-count");
-    const empty = discoverRoot?.querySelector("#empty-state");
-
-    if (!discoverGrid || !count || !empty) {
-        return;
-    }
-
-    discoverGrid.replaceChildren();
-    empty.hidden = true;
-
-    if (discoverCatalogState === "loading") {
-        count.textContent = t("Loading…");
-        return;
-    }
-
-    if (discoverCatalogState === "error") {
-        count.textContent = t("Unable to load titles right now.");
-        return;
-    }
-
-    discoverCatalogItems.forEach((media, index) => {
-        const card = createDiscoverCard(media);
-
-        if (animate) {
-            card.style.animationDelay = `${index * 35}ms`;
-        }
-
-        discoverGrid.append(card);
-    });
-
-    count.textContent = discoverCatalogItems.length === 1
-        ? t("1 title")
-        : t("{count} titles", { count: discoverCatalogItems.length });
-    empty.hidden = discoverCatalogItems.length !== 0;
 }
 
 async function loadDiscoverCatalog() {
@@ -2839,8 +1989,9 @@ async function loadDiscoverCatalog() {
 
     const requestId = ++discoverRequestId;
 
-    discoverCatalogState = "loading";
-    renderDiscoverCatalog();
+    discoverGrid.replaceChildren();
+    empty.hidden = true;
+    count.textContent = "Loading…";
 
     await loadDiscoverGenreNames();
 
@@ -2854,10 +2005,7 @@ async function loadDiscoverCatalog() {
     const discoverEndpoint = (mediaType, genreId) => tmdb(`/discover/${mediaType}`, {
         ...baseParams,
         sort_by: "popularity.desc",
-        ...(genreId ? { with_genres: genreId } : {}),
-        ...(discoverLanguage !== "All"
-            ? { with_original_language: discoverLanguage }
-            : {})
+        ...(genreId ? { with_genres: genreId } : {})
     }).then(data => (data.results || []).map(media => ({ ...media, media_type: mediaType === "movie" ? "movie" : "tv" })));
 
     try {
@@ -2867,7 +2015,7 @@ async function loadDiscoverCatalog() {
             items = await discoverEndpoint("movie", DISCOVER_MOVIE_GENRES[discoverGenre]);
         } else if (discoverType === "TV Show") {
             items = await discoverEndpoint("tv", DISCOVER_TV_GENRES[discoverGenre]);
-        } else if (discoverGenre === "All" && discoverLanguage === "All") {
+        } else if (discoverGenre === "All") {
             const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
             items = (data.results || []).filter(media =>
                 ["movie", "tv"].includes(media.media_type)
@@ -2886,20 +2034,25 @@ async function loadDiscoverCatalog() {
             return;
         }
 
-        discoverCatalogItems = items
+        const cards = items
             .filter(media => media.poster_path)
             .slice(0, 18);
-        discoverCatalogState = "ready";
-        renderDiscoverCatalog();
+
+        cards.forEach((media, index) => {
+            const card = createDiscoverCard(media);
+            card.style.animationDelay = `${index * 35}ms`;
+            discoverGrid.append(card);
+        });
+
+        count.textContent = `${cards.length} ${cards.length === 1 ? "title" : "titles"}`;
+        empty.hidden = cards.length !== 0;
     } catch (error) {
         if (requestId !== discoverRequestId) {
             return;
         }
 
         console.error("Could not load the discover catalog:", error);
-        discoverCatalogItems = [];
-        discoverCatalogState = "error";
-        renderDiscoverCatalog({ animate: false });
+        count.textContent = "Unable to load titles right now.";
     }
 }
 
@@ -2907,8 +2060,6 @@ async function loadDiscoverCatalog() {
 // artwork without another TMDB request.
 let spotlightBackdropPath = "";
 let spotlightLogoPath = "";
-let spotlightPick = null;
-let spotlightState = "idle";
 
 function updateSpotlightArtwork() {
     const image = discoverRoot?.querySelector("#spotlight-image");
@@ -2921,61 +2072,6 @@ function updateSpotlightArtwork() {
     if (logo && spotlightLogoPath) {
         logo.src = imageUrl(spotlightLogoPath, logoSize());
     }
-}
-
-function renderSpotlight() {
-    const meta = discoverRoot?.querySelector("#spotlight-meta");
-    const logo = discoverRoot?.querySelector("#spotlight-logo");
-    const title = discoverRoot?.querySelector("#spotlight-title");
-    const description = discoverRoot?.querySelector("#spotlight-description");
-    const rating = discoverRoot?.querySelector("#spotlight-rating");
-
-    if (!meta || !title || !description || !rating) {
-        return;
-    }
-
-    if (spotlightState === "unavailable") {
-        meta.textContent = t("FEATURED PICK");
-        title.textContent = t("Spotlight unavailable");
-        description.textContent = t("TMDB returned no spotlight pick this week.");
-        rating.textContent = "";
-        return;
-    }
-
-    if (spotlightState === "error") {
-        meta.textContent = t("FEATURED PICK");
-        title.textContent = t("Spotlight unavailable");
-        description.textContent = t("Unable to reach TMDB right now.");
-        rating.textContent = "";
-        return;
-    }
-
-    if (spotlightState !== "ready" || !spotlightPick) {
-        return;
-    }
-
-    const pickTitle = spotlightPick.title || spotlightPick.name || t("Untitled");
-    const year = (spotlightPick.release_date || spotlightPick.first_air_date || "").slice(0, 4) || "—";
-    const kind = spotlightPick.media_type === "tv" ? "TV" : "MOVIE";
-    const mood = (discoverGenreName(spotlightPick.genre_ids?.[0]) || t(kind)).toUpperCase();
-
-    meta.textContent = t("FEATURED PICK • {year} • {mood}", { year, mood });
-    title.textContent = pickTitle;
-
-    if (logo) {
-        logo.alt = t("{title} logo", { title: pickTitle });
-    }
-
-    const overview = (spotlightPick.overview || "").trim();
-
-    description.textContent = overview.length > 160
-        ? `${overview.slice(0, 160).trimEnd()}…`
-        : overview || t("No synopsis available yet.");
-
-    const score = Number(spotlightPick.vote_average || 0).toFixed(1);
-
-    rating.textContent = "";
-    rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
 }
 
 async function loadDiscoverSpotlight() {
@@ -2997,23 +2093,26 @@ async function loadDiscoverSpotlight() {
         );
 
         if (!pick) {
-            spotlightPick = null;
-            spotlightState = "unavailable";
-            renderSpotlight();
+            title.textContent = "Spotlight unavailable";
+            description.textContent = "TMDB returned no spotlight pick this week.";
             return;
         }
 
         await loadDiscoverGenreNames();
 
-        spotlightPick = pick;
-        spotlightState = "ready";
+        const pickTitle = pick.title || pick.name || "Untitled";
+        const year = (pick.release_date || pick.first_air_date || "").slice(0, 4) || "—";
+        const kind = pick.media_type === "tv" ? "TV" : "MOVIE";
+        const mood = (discoverGenreName(pick.genre_ids?.[0]) || kind).toUpperCase();
+
         spotlightBackdropPath = pick.backdrop_path;
         image.src = imageUrl(spotlightBackdropPath, backdropSize());
         image.alt = "";
+        meta.textContent = `FEATURED PICK • ${year} • ${mood}`;
 
         // Text title first so there is always a fallback, then swap in
         // the TMDB-served logo when one is available.
-        renderSpotlight();
+        title.textContent = pickTitle;
         title.hidden = false;
 
         if (logo) {
@@ -3037,11 +2136,9 @@ async function loadDiscoverSpotlight() {
                 logos[0];
 
             if (selectedLogo?.file_path && logo) {
-                const pickTitle = pick.title || pick.name || t("Untitled");
-
                 spotlightLogoPath = selectedLogo.file_path;
                 logo.src = imageUrl(spotlightLogoPath, logoSize());
-                logo.alt = t("{title} logo", { title: pickTitle });
+                logo.alt = `${pickTitle} logo`;
                 logo.hidden = false;
                 title.hidden = true;
 
@@ -3053,11 +2150,19 @@ async function loadDiscoverSpotlight() {
         }).catch(() => {
             // Logo is progressive enhancement; the text title stays.
         });
+
+        const overview = (pick.overview || "").trim();
+        description.textContent = overview.length > 160
+            ? `${overview.slice(0, 160).trimEnd()}…`
+            : overview || "No synopsis available yet.";
+
+        const score = Number(pick.vote_average || 0).toFixed(1);
+        rating.textContent = "";
+        rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
     } catch (error) {
         console.error("Could not load the discover spotlight:", error);
-        spotlightPick = null;
-        spotlightState = "error";
-        renderSpotlight();
+        title.textContent = "Spotlight unavailable";
+        description.textContent = "Unable to reach TMDB right now.";
     }
 }
 
@@ -3078,7 +2183,7 @@ function syncGenreDropdown(genre) {
     const label = discoverRoot.querySelector("#genre-dropdown-label");
 
     if (label) {
-        label.textContent = t(match.dataset.label || match.value);
+        label.textContent = match.dataset.label || match.value;
     }
 }
 
@@ -3096,108 +2201,6 @@ function setDiscoverGenre(genre) {
             block: "start"
         });
     }
-}
-
-function syncLanguageDropdown(language) {
-    const radios = discoverRoot.querySelectorAll(
-        '#language-dropdown-list input[type="radio"]'
-    );
-    const match = [...radios].find(radio => radio.value === language);
-
-    if (!match) {
-        return;
-    }
-
-    radios.forEach(radio => {
-        radio.checked = radio === match;
-    });
-
-    const label = discoverRoot.querySelector("#language-dropdown-label");
-
-    if (label) {
-        label.textContent = t(match.dataset.label || match.value);
-    }
-}
-
-function setDiscoverLanguage(language) {
-    discoverLanguage = language;
-
-    syncLanguageDropdown(language);
-    loadDiscoverCatalog();
-
-    if (language !== "All") {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        discoverRoot.querySelector("#catalog-heading")?.scrollIntoView({
-            behavior: reduceMotion ? "auto" : "smooth",
-            block: "start"
-        });
-    }
-}
-
-function setupDiscoverDropdown(container, button, list, onChange) {
-    if (!container || !button || !list) {
-        return;
-    }
-
-    let closeTimer = 0;
-
-    const setOpen = open => {
-        window.clearTimeout(closeTimer);
-
-        if (open) {
-            container.classList.remove("is-closing");
-            list.hidden = false;
-            button.setAttribute("aria-expanded", "true");
-            container.classList.add("open");
-            return;
-        }
-
-        button.setAttribute("aria-expanded", "false");
-        container.classList.remove("open");
-
-        if (list.hidden) {
-            return;
-        }
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            container.classList.remove("is-closing");
-            list.hidden = true;
-            return;
-        }
-
-        container.classList.add("is-closing");
-        closeTimer = window.setTimeout(() => {
-            container.classList.remove("is-closing");
-            list.hidden = true;
-        }, 170);
-    };
-
-    button.addEventListener("click", () => {
-        setOpen(list.hidden);
-    });
-
-    list.addEventListener("change", event => {
-        if (!(event.target instanceof HTMLInputElement)) {
-            return;
-        }
-
-        onChange(event.target.value);
-        setOpen(false);
-        button.focus();
-    });
-
-    container.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            setOpen(false);
-            button.focus();
-        }
-    });
-
-    document.addEventListener("pointerdown", event => {
-        if (!list.hidden && !container.contains(event.target)) {
-            setOpen(false);
-        }
-    });
 }
 
 function initDiscoverView() {
@@ -3221,25 +2224,74 @@ function initDiscoverView() {
         });
     });
 
-    setupDiscoverDropdown(
-        discoverRoot.querySelector("[data-genre-dropdown]"),
-        discoverRoot.querySelector("#genre-dropdown-button"),
-        discoverRoot.querySelector("#genre-dropdown-list"),
-        setDiscoverGenre
-    );
-    setupDiscoverDropdown(
-        discoverRoot.querySelector("[data-language-dropdown]"),
-        discoverRoot.querySelector("#language-dropdown-button"),
-        discoverRoot.querySelector("#language-dropdown-list"),
-        setDiscoverLanguage
-    );
+    const genreDropdown = discoverRoot.querySelector("[data-genre-dropdown]");
+    const genreButton = discoverRoot.querySelector("#genre-dropdown-button");
+    const genreList = discoverRoot.querySelector("#genre-dropdown-list");
+    let genreCloseTimer = 0;
+
+    const setGenreDropdownOpen = open => {
+        if (!genreButton || !genreList) {
+            return;
+        }
+
+        window.clearTimeout(genreCloseTimer);
+
+        if (open) {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = false;
+            genreButton.setAttribute("aria-expanded", "true");
+            genreDropdown?.classList.add("open");
+            return;
+        }
+
+        genreButton.setAttribute("aria-expanded", "false");
+        genreDropdown?.classList.remove("open");
+
+        if (genreList.hidden) {
+            return;
+        }
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = true;
+            return;
+        }
+
+        // Let the M3 exit curve finish before display:none.
+        genreDropdown?.classList.add("is-closing");
+        genreCloseTimer = window.setTimeout(() => {
+            genreDropdown?.classList.remove("is-closing");
+            genreList.hidden = true;
+        }, 170);
+    };
+
+    genreButton?.addEventListener("click", () => {
+        setGenreDropdownOpen(genreList.hidden);
+    });
+
+    genreList?.addEventListener("change", event => {
+        setDiscoverGenre(event.target.value);
+        setGenreDropdownOpen(false);
+        genreButton?.focus();
+    });
+
+    genreDropdown?.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            setGenreDropdownOpen(false);
+            genreButton?.focus();
+        }
+    });
+
+    document.addEventListener("pointerdown", event => {
+        if (genreList && !genreList.hidden && !genreDropdown?.contains(event.target)) {
+            setGenreDropdownOpen(false);
+        }
+    });
 
     syncGenreDropdown(discoverGenre);
-    syncLanguageDropdown(discoverLanguage);
 
     discoverRoot.querySelector("#reset-filters")?.addEventListener("click", () => {
         discoverType = "All";
-        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -3247,13 +2299,11 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
-        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("All");
     });
 
     discoverRoot.querySelector("#spotlight-browse")?.addEventListener("click", () => {
         discoverType = "All";
-        discoverLanguage = "All";
 
         discoverRoot.querySelectorAll(".type-tab").forEach(button => {
             const selected = button.dataset.type === "All";
@@ -3261,12 +2311,45 @@ function initDiscoverView() {
             button.setAttribute("aria-pressed", String(selected));
         });
 
-        syncLanguageDropdown(discoverLanguage);
         setDiscoverGenre("Sci-Fi");
     });
 
     loadDiscoverSpotlight();
     loadDiscoverCatalog();
+}
+
+// Settings & Profile views: prototype-only feedback announcer.
+// Future localStorage persistence hooks in here.
+const spFeedback = document.querySelector("#sp-feedback");
+
+function announceSettingsFeedback(message) {
+    if (!spFeedback) {
+        return;
+    }
+
+    spFeedback.textContent = message;
+    spFeedback.hidden = false;
+}
+
+document.querySelectorAll("[data-demo-message]").forEach(button => {
+    button.addEventListener("click", () => {
+        announceSettingsFeedback(button.dataset.demoMessage);
+    });
+});
+
+const spSettingsForm = document.querySelector("#sp-settings-form");
+
+if (spSettingsForm) {
+    spSettingsForm.addEventListener("submit", event => {
+        event.preventDefault();
+        announceSettingsFeedback("Preview only — your changes have not been saved.");
+    });
+
+    spSettingsForm.addEventListener("reset", () => {
+        window.setTimeout(() => {
+            announceSettingsFeedback("Preferences reset to the prototype defaults.");
+        }, 0);
+    });
 }
 
 // Keep artwork in step with the viewport class: crossing the mobile
@@ -3281,38 +2364,4 @@ mobileMedia.addEventListener("change", () => {
     }
 
     updateSpotlightArtwork();
-});
-// The Settings page applies the saved language to the document, then emits
-// this event. Re-render cached content so runtime copy follows immediately
-// without repeating any TMDB requests.
-document.addEventListener("bastet:languagechange", () => {
-    const movie = featuredCache.get(currentFeaturedIndex);
-
-    if (movie) {
-        renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
-    }
-
-    createCarouselDots(currentFeaturedIndex);
-    renderContinueWatching({ animate: false });
-    renderTrending({ animate: false });
-    renderNewOnStreaming({ animate: false });
-    renderSearchSnapshot();
-
-    const heroStatus = document.querySelector("#app-status");
-
-    if (heroStatus && !heroStatus.hidden && heroStatusKey) {
-        heroStatus.textContent = t(heroStatusKey);
-    }
-
-    if (discoverBooted) {
-        renderDiscoverCatalog({ animate: false });
-        renderSpotlight();
-        syncGenreDropdown(discoverGenre);
-        syncLanguageDropdown(discoverLanguage);
-    }
-
-    syncWatchlistControls();
-    refreshLibraryDates();
-    clearLibraryStatus();
-    fitNavLabels();
 });
