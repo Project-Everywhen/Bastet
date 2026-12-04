@@ -1,3 +1,23 @@
+.login-page,
+.login-dialog,
+#profile.page-view {
+  color: rgb(var(--frost-rgb));
+  --text-primary: rgb(var(--frost-rgb));
+  --text-display: rgb(var(--frost-rgb));
+  --text-strong: rgb(var(--frost-rgb));
+  --text-body: rgb(var(--frost-rgb));
+  --text-quiet: rgb(var(--frost-rgb));
+  --text-nav: rgb(var(--frost-rgb));
+  --text-muted: rgb(var(--frost-rgb));
+  --text-faint: rgb(var(--frost-rgb));
+  --text-soft: rgb(var(--frost-rgb));
+  --text-separator: rgb(var(--frost-rgb));
+}
+
+#profile.page-view > .sp-scope {
+  margin-inline: 0;
+}
+
 .login-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
