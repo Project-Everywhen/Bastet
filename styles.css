@@ -290,7 +290,9 @@ button {
     display: block;
     width: 24px;
     height: 24px;
-    object-fit: contain;
+    background-color: var(--accent);
+    -webkit-mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
+    mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
 }
 
 /* Navigation layout: main group takes all free space between the
