@@ -6,6 +6,7 @@ import {
     FEATURED_MOVIES,
     CONTINUE_WATCHING
 } from "./config.js";
+import { t } from "./i18n.js";
 import {
     addToWatchlist,
     clearHistory,
@@ -49,6 +50,7 @@ function logoSize() {
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
+let heroStatusKey = "";
 
 // Send an authenticated request to TMDB using either a bearer token or API key.
 async function tmdb(path, params = {}) {
@@ -242,7 +244,7 @@ function createWatchlistButton(media) {
     button.type = "button";
     button.className = "media-save-button";
     button.dataset.watchlistKey = `${storedMedia.mediaType}:${storedMedia.id}`;
-    button.dataset.title = storedMedia.title || "title";
+    button.dataset.title = storedMedia.title || "";
     const saved = isInWatchlist(storedMedia);
     button.setAttribute("aria-pressed", String(saved));
 
@@ -263,14 +265,20 @@ function createWatchlistButton(media) {
             : addToWatchlist(storedMedia);
 
         if (!result.ok) {
-            announceLibraryStatus("This title could not be updated in your watchlist.");
+            announceLibraryStatus(
+                t("This title could not be updated in your watchlist.")
+            );
             return;
         }
 
-        const action = wasSaved ? "Removed from" : "Added to";
-        announceLibraryStatus(result.persisted
-            ? `${storedMedia.title} ${action.toLowerCase()} your watchlist.`
-            : `${storedMedia.title} is updated for this tab only; browser storage is unavailable.`);
+        const titleLabel = storedMedia.title || t("Untitled");
+        const resultKey = result.persisted
+            ? wasSaved
+                ? "{title} removed from your watchlist."
+                : "{title} added to your watchlist."
+            : "{title} is updated for this tab only; browser storage is unavailable.";
+
+        announceLibraryStatus(t(resultKey, { title: titleLabel }));
         syncWatchlistControls();
 
         if (wasSaved && fromLibrary) {
@@ -285,10 +293,21 @@ function createWatchlistButton(media) {
 }
 
 function updateWatchlistButton(button, saved, title) {
-    const action = saved ? "Remove from" : "Add to";
+    const titleLabel = title || t("Untitled");
+
     button.setAttribute("aria-pressed", String(saved));
-    button.setAttribute("aria-label", `${action} watchlist: ${title || "title"}`);
-    button.title = `${action} watchlist`;
+    button.setAttribute(
+        "aria-label",
+        t(
+            saved
+                ? "Remove from watchlist: {title}"
+                : "Add to watchlist: {title}",
+            { title: titleLabel }
+        )
+    );
+    button.title = t(
+        saved ? "Remove from watchlist" : "Add to watchlist"
+    );
 }
 
 function syncWatchlistControls() {
@@ -315,11 +334,16 @@ function syncWatchlistControls() {
         heroButton.setAttribute("aria-pressed", String(saved));
         heroButton.setAttribute(
             "aria-label",
-            `${saved ? "Remove" : "Add"} ${currentFeaturedRef.title} ${saved ? "from" : "to"} watchlist`
+            t(
+                saved
+                    ? "Remove {title} from watchlist"
+                    : "Add {title} to watchlist",
+                { title: currentFeaturedRef.title || t("Untitled") }
+            )
         );
 
         if (label) {
-            label.textContent = saved ? "In Watchlist" : "Watchlist";
+            label.textContent = t(saved ? "In Watchlist" : "Watchlist");
         }
     }
 }
@@ -407,6 +431,29 @@ function renderLibrary() {
     updateLibrarySummary(watchlist, history);
 }
 
+function formatViewedDate(value) {
+    const viewedDate = new Date(value);
+
+    if (!Number.isFinite(viewedDate.getTime())) {
+        return "";
+    }
+
+    return t("Viewed {date}", {
+        date: viewedDate.toLocaleDateString(
+            document.documentElement.lang || "en"
+        )
+    });
+}
+
+// Viewed dates are formatted at render time, so existing history cards
+// need their labels refreshed after a language change.
+function refreshLibraryDates() {
+    document.querySelectorAll(".library-viewed-date[data-viewed-at]")
+        .forEach(label => {
+            label.textContent = formatViewedDate(label.dataset.viewedAt);
+        });
+}
+
 function createLibraryCard(record, collection) {
     const card = createMediaCard({
         id: record.id,
@@ -423,12 +470,13 @@ function createLibraryCard(record, collection) {
 
     if (collection === "history" && record.viewedAt) {
         const details = card.querySelector(".media-card-details");
-        const viewedDate = new Date(record.viewedAt);
+        const viewedLabel = formatViewedDate(record.viewedAt);
 
-        if (details && Number.isFinite(viewedDate.getTime())) {
+        if (details && viewedLabel) {
             const date = document.createElement("small");
             date.className = "library-viewed-date";
-            date.textContent = `Viewed ${viewedDate.toLocaleDateString()}`;
+            date.dataset.viewedAt = record.viewedAt;
+            date.textContent = viewedLabel;
             details.append(date);
         }
     }
@@ -532,19 +580,25 @@ function bindLibraryControls() {
         const result = clearHistory();
 
         if (!result.ok) {
-            announceLibraryStatus("Viewing history could not be cleared.");
+            announceLibraryStatus(
+                t("Viewing history could not be cleared.")
+            );
             return;
         }
 
-        announceLibraryStatus(result.persisted
-            ? "Viewing history cleared."
-            : "Viewing history cleared for this tab only; browser storage is unavailable.");
+        announceLibraryStatus(
+            t(
+                result.persisted
+                    ? "Viewing history cleared."
+                    : "Viewing history cleared for this tab only; browser storage is unavailable."
+            )
+        );
         document.querySelector("[data-library-collection='history']")?.focus();
     });
 
     document.querySelector("#hero-watchlist-button")?.addEventListener("click", () => {
         if (!currentFeaturedRef) {
-            announceLibraryStatus("The featured title is still loading.");
+            announceLibraryStatus(t("The featured title is still loading."));
             return;
         }
 
@@ -555,14 +609,23 @@ function bindLibraryControls() {
             : addToWatchlist(storedMedia);
 
         if (!result.ok) {
-            announceLibraryStatus("This title could not be updated in your watchlist.");
+            announceLibraryStatus(
+                t("This title could not be updated in your watchlist.")
+            );
             return;
         }
 
-        const action = wasSaved ? "Removed from" : "Added to";
-        announceLibraryStatus(result.persisted
-            ? `${currentFeaturedRef.title} ${action.toLowerCase()} your watchlist.`
-            : `${currentFeaturedRef.title} is updated for this tab only; browser storage is unavailable.`);
+        const resultKey = result.persisted
+            ? wasSaved
+                ? "{title} removed from your watchlist."
+                : "{title} added to your watchlist."
+            : "{title} is updated for this tab only; browser storage is unavailable.";
+
+        announceLibraryStatus(
+            t(resultKey, {
+                title: currentFeaturedRef.title || t("Untitled")
+            })
+        );
         syncWatchlistControls();
     });
 
@@ -602,7 +665,7 @@ function createMediaCard(media, options = {}) {
     const isContinue = Number.isFinite(progress);
     const isUpcoming = Boolean(upcoming);
 
-    const title = media.title || media.name || "Untitled";
+    const title = media.title || media.name || t("Untitled");
     const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
 
     const card = document.createElement("article");
@@ -625,13 +688,16 @@ function createMediaCard(media, options = {}) {
             posterPath,
             isContinue || isUpcoming ? CONTINUE_BANNER_SIZE : CARD_POSTER_SIZE
         );
-        image.alt = `${title} ${isContinue || isUpcoming ? "backdrop" : "poster"}`;
+        image.alt = t(
+            isContinue || isUpcoming ? "{title} backdrop" : "{title} poster",
+            { title }
+        );
         image.loading = "lazy";
         image.decoding = "async";
 
         artwork.append(image);
     } else {
-        artwork.textContent = "Artwork unavailable";
+        artwork.textContent = t("Artwork unavailable");
     }
 
     const year = releaseDate.slice(0, 4) || "—";
@@ -851,10 +917,12 @@ function formatRuntime(minutes) {
     const mins = total % 60;
 
     if (hours <= 0) {
-        return `${mins}m`;
+        return t("{minutes}m", { minutes: mins });
     }
 
-    return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
+    return mins === 0
+        ? t("{hours}h", { hours })
+        : t("{hours}h {minutes}m", { hours, minutes: mins });
 }
 
 // Remaining watch time for a partially watched title (progress is a
@@ -872,7 +940,7 @@ function formatTimeLeft(runtimeMinutes, progressPercent) {
     const remaining = Math.round(runtimeMinutes * (1 - watched / 100));
     const formatted = formatRuntime(remaining);
 
-    return formatted ? `${formatted} left` : "";
+    return formatted ? t("{time} left", { time: formatted }) : "";
 }
 
 // Air-date countdown for upcoming episode cards: "Airs today",
@@ -894,14 +962,14 @@ function formatAirLabel(airDate) {
     const days = Math.round((airUtc - todayUtc) / 86400000);
 
     if (days <= 0) {
-        return "Airs today";
+        return t("Airs today");
     }
 
     if (days === 1) {
-        return "Airs tomorrow";
+        return t("Airs tomorrow");
     }
 
-    return `Airs in ${days} Days`;
+    return t("Airs in {days} days", { days });
 }
 
 // ── Episode banners ──────────────────────────────────────────────
@@ -983,7 +1051,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
         movie.name ||
         featuredConfig?.title ||
         featuredConfig?.query ||
-        "Untitled";
+        t("Untitled");
     title.textContent = displayTitle;
     title.hidden = false;
 
@@ -1008,7 +1076,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     if (selectedLogo?.file_path) {
         logo.src = imageUrl(selectedLogo.file_path, logoSize());
-        logo.alt = `${displayTitle} logo`;
+        logo.alt = t("{title} logo", { title: displayTitle });
         logo.hidden = false;
         title.hidden = true;
 
@@ -1030,7 +1098,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
         if (startYear) {
             yearElement.textContent = isOngoing
-                ? `${startYear}–Present`
+                ? `${startYear}–${t("Present")}`
                 : endYear && endYear !== startYear
                     ? `${startYear}–${endYear}`
                     : startYear;
@@ -1052,7 +1120,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     const displayGenres = genreNames.length > 0
         ? genreNames
-        : [mediaType === "tv" ? "TV Show" : "Movie"];
+        : [t(mediaType === "tv" ? "TV Show" : "Movie")];
 
     displayGenres.forEach(name => {
         const tag = document.createElement("span");
@@ -1078,7 +1146,7 @@ function renderFeaturedMovie(movie, featuredConfig) {
     }
 
     document.querySelector("#featured-synopsis").textContent =
-        movie.overview || "No synopsis is available.";
+        movie.overview || t("No synopsis is available.");
 }
 
 function updateCarouselDots(activeIndex) {
@@ -1154,12 +1222,12 @@ function createCarouselDots(activeIndex = currentFeaturedIndex) {
         const title = featuredMovie.title ||
             featuredMovie.name ||
             featuredMovie.query ||
-            `featured item ${index + 1}`;
+            t("Featured item {index}", { index: index + 1 });
 
         const dot = document.createElement("button");
         dot.type = "button";
         dot.className = "hero-dot";
-        dot.setAttribute("aria-label", `Show ${title}`);
+        dot.setAttribute("aria-label", t("Show {title}", { title }));
 
         if (index === activeIndex) {
             dot.setAttribute("aria-current", "true");
@@ -1376,7 +1444,8 @@ async function showFeaturedMovie(index) {
         console.error(error);
 
         if (status) {
-            status.textContent = error.message;
+            heroStatusKey = error.message;
+            status.textContent = t(heroStatusKey);
             status.hidden = false;
         }
 
@@ -1659,14 +1728,69 @@ document.querySelectorAll(".shelf-arrow").forEach(button => {
     });
 });
 
+let continueWatchingItems = [];
+let continueWatchingState = "idle";
+
+// Rendering is separate from fetching so a language change can refresh the
+// shelf without another TMDB request.
+function renderContinueWatching({ animate = true } = {}) {
+    const container = document.querySelector("#continue-track");
+
+    if (!container || continueWatchingState === "idle") {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (continueWatchingState === "empty") {
+        container.textContent = t("No Continue Watching titles available.");
+        return;
+    }
+
+    if (continueWatchingState === "error") {
+        container.textContent = t("Unable to load Continue Watching titles.");
+        return;
+    }
+
+    continueWatchingItems.forEach(({ media, progress, bannerPath, upcoming, episode }, index) => {
+        const card = createMediaCard(media, {
+            progress,
+            bannerPath,
+            upcoming,
+            episode,
+            // Recompute so the badge follows a language change too.
+            airLabel: upcoming && episode?.air_date
+                ? formatAirLabel(episode.air_date)
+                : ""
+        });
+
+        if (animate) {
+            card.style.animationDelay = `${index * 35}ms`;
+        }
+
+        container.append(card);
+        fitCardTitle(card);
+
+        const fill = card.querySelector(".media-progress-fill");
+
+        if (fill?.dataset.targetWidth) {
+            // Two frames: paint the 0% state, then draw to target
+            // so the width transition always runs.
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    fill.style.width = fill.dataset.targetWidth;
+                });
+            });
+        }
+    });
+}
+
 async function loadContinueWatching() {
     const container = document.querySelector("#continue-track");
 
     if (!container) {
         return;
     }
-
-    container.replaceChildren();
 
     try {
         const results = await Promise.all(
@@ -1700,7 +1824,6 @@ async function loadContinueWatching() {
                             media: withType,
                             upcoming: true,
                             episode,
-                            airLabel: formatAirLabel(episode.air_date),
                             bannerPath: still || withType.backdrop_path || ""
                         };
                     }
@@ -1728,40 +1851,49 @@ async function loadContinueWatching() {
 
         const validItems = results.filter(Boolean);
 
-        if (validItems.length === 0) {
-            container.textContent = "No Continue Watching titles available.";
-            return;
-        }
-
-        validItems.forEach(({ media, progress, bannerPath, upcoming, episode, airLabel }, index) => {
-            const card = createMediaCard(media, {
-                progress,
-                bannerPath,
-                upcoming,
-                episode,
-                airLabel
-            });
-
-            card.style.animationDelay = `${index * 35}ms`;
-            container.append(card);
-            fitCardTitle(card);
-
-            const fill = card.querySelector(".media-progress-fill");
-
-            if (fill?.dataset.targetWidth) {
-                // Two frames: paint the 0% state, then draw to target
-                // so the width transition always runs.
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        fill.style.width = fill.dataset.targetWidth;
-                    });
-                });
-            }
-        });
+        continueWatchingItems = validItems;
+        continueWatchingState = validItems.length === 0 ? "empty" : "ready";
+        renderContinueWatching();
     } catch (error) {
         console.error("Could not load Continue Watching titles:", error);
-        container.textContent = "Unable to load Continue Watching titles.";
+        continueWatchingItems = [];
+        continueWatchingState = "error";
+        renderContinueWatching({ animate: false });
     }
+}
+
+let trendingShelfItems = [];
+let trendingShelfState = "idle";
+
+function renderTrending({ animate = true } = {}) {
+    const container = document.querySelector("#trending-track");
+
+    if (!container || trendingShelfState === "idle") {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (trendingShelfState === "empty") {
+        container.textContent = t("No trending titles available.");
+        return;
+    }
+
+    if (trendingShelfState === "error") {
+        container.textContent = t("Unable to load trending titles.");
+        return;
+    }
+
+    trendingShelfItems.forEach((media, index) => {
+        const card = createMediaCard(media);
+
+        if (animate) {
+            card.style.animationDelay = `${index * 35}ms`;
+        }
+
+        container.append(card);
+        fitCardTitle(card);
+    });
 }
 
 async function loadTrending() {
@@ -1771,48 +1903,71 @@ async function loadTrending() {
         return;
     }
 
-    container.replaceChildren();
-
     try {
         const data = await tmdb("/trending/all/week", {
             language: TMDB_LANGUAGE
         });
 
-        const trendingItems = (data.results || [])
+        const items = (data.results || [])
             .filter(media =>
                 ["movie", "tv"].includes(media.media_type) &&
                 media.poster_path
             )
             .slice(0, 14);
 
-        if (trendingItems.length === 0) {
-            container.textContent = "No trending titles available.";
-            return;
-        }
-
-        trendingItems.forEach((media, index) => {
-            const card = createMediaCard(media);
-
-            card.style.animationDelay = `${index * 35}ms`;
-            container.append(card);
-            fitCardTitle(card);
-        });
+        trendingShelfItems = items;
+        trendingShelfState = items.length === 0 ? "empty" : "ready";
+        renderTrending();
     } catch (error) {
         console.error("Could not load trending titles:", error);
-        container.textContent = "Unable to load trending titles.";
+        trendingShelfItems = [];
+        trendingShelfState = "error";
+        renderTrending({ animate: false });
     }
 }
 
 // Mirrors the TMDB website's "new on streaming" discover preset:
 // latest releases available on streaming in the configured region.
+let newStreamingItems = [];
+let newStreamingState = "idle";
+
+function renderNewOnStreaming({ animate = true } = {}) {
+    const container = document.querySelector("#new-track");
+
+    if (!container || newStreamingState === "idle") {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (newStreamingState === "empty") {
+        container.textContent = t("No new streaming titles available.");
+        return;
+    }
+
+    if (newStreamingState === "error") {
+        container.textContent = t("Unable to load new streaming titles.");
+        return;
+    }
+
+    newStreamingItems.forEach((media, index) => {
+        const card = createMediaCard(media);
+
+        if (animate) {
+            card.style.animationDelay = `${index * 35}ms`;
+        }
+
+        container.append(card);
+        fitCardTitle(card);
+    });
+}
+
 async function loadNewOnStreaming() {
     const container = document.querySelector("#new-track");
 
     if (!container) {
         return;
     }
-
-    container.replaceChildren();
 
     try {
         const today = new Date().toISOString().slice(0, 10);
@@ -1828,26 +1983,19 @@ async function loadNewOnStreaming() {
             with_watch_monetization_types: "flatrate"
         });
 
-        const newItems = (data.results || [])
+        const items = (data.results || [])
             .filter(media => media.poster_path)
             .map(media => ({ ...media, media_type: "movie" }))
             .slice(0, 14);
 
-        if (newItems.length === 0) {
-            container.textContent = "No new streaming titles available.";
-            return;
-        }
-
-        newItems.forEach((media, index) => {
-            const card = createMediaCard(media);
-
-            card.style.animationDelay = `${index * 35}ms`;
-            container.append(card);
-            fitCardTitle(card);
-        });
+        newStreamingItems = items;
+        newStreamingState = items.length === 0 ? "empty" : "ready";
+        renderNewOnStreaming();
     } catch (error) {
         console.error("Could not load new streaming titles:", error);
-        container.textContent = "Unable to load new streaming titles.";
+        newStreamingItems = [];
+        newStreamingState = "error";
+        renderNewOnStreaming({ animate: false });
     }
 }
 
@@ -2316,6 +2464,54 @@ const searchClear = document.querySelector("#search-clear");
 
 let searchRequestId = 0;
 let searchDebounceTimer;
+let searchSnapshot = {
+    query: "",
+    matches: [],
+    total: 0,
+    state: "idle"
+};
+
+function renderSearchSnapshot() {
+    if (!searchResults || !searchStatus) {
+        return;
+    }
+
+    const { query, matches, total, state } = searchSnapshot;
+
+    searchResults.replaceChildren();
+
+    if (!query) {
+        searchStatus.textContent = t("Type above to search TMDB.");
+        return;
+    }
+
+    if (state === "searching") {
+        searchStatus.textContent = t("Searching for “{query}”…", { query });
+        return;
+    }
+
+    if (state === "empty") {
+        searchStatus.textContent = t("No results for “{query}”.", { query });
+        return;
+    }
+
+    if (state === "error") {
+        searchStatus.textContent = t("Unable to search right now. Try again.");
+        return;
+    }
+
+    searchStatus.textContent = t(
+        "Showing {shown} of {total} results for “{query}”.",
+        { shown: matches.length, total, query }
+    );
+
+    matches.forEach(media => {
+        const card = createMediaCard(media);
+
+        searchResults.append(card);
+        fitCardTitle(card);
+    });
+}
 
 async function runSearch(query) {
     const trimmed = query.trim();
@@ -2326,8 +2522,13 @@ async function runSearch(query) {
     }
 
     if (!trimmed) {
-        searchResults.replaceChildren();
-        searchStatus.textContent = "Type above to search TMDB.";
+        searchSnapshot = {
+            query: "",
+            matches: [],
+            total: 0,
+            state: "idle"
+        };
+        renderSearchSnapshot();
 
         // Query cleared: bring the browse catalog back.
         if (browseSection) {
@@ -2344,8 +2545,13 @@ async function runSearch(query) {
 
     const requestId = ++searchRequestId;
 
-    searchResults.replaceChildren();
-    searchStatus.textContent = `Searching for “${trimmed}”…`;
+    searchSnapshot = {
+        query: trimmed,
+        matches: [],
+        total: 0,
+        state: "searching"
+    };
+    renderSearchSnapshot();
 
     try {
         const data = await tmdb("/search/multi", {
@@ -2368,28 +2574,36 @@ async function runSearch(query) {
             .slice(0, 18);
 
         if (matches.length === 0) {
-            searchStatus.textContent = `No results for “${trimmed}”.`;
+            searchSnapshot = {
+                query: trimmed,
+                matches: [],
+                total: 0,
+                state: "empty"
+            };
+            renderSearchSnapshot();
             return;
         }
 
-        const total = Number(data.total_results) || matches.length;
-
-        searchStatus.textContent =
-            `Showing ${matches.length} of ${total} result${total === 1 ? "" : "s"} for “${trimmed}”.`;
-
-        matches.forEach(media => {
-            const card = createMediaCard(media);
-
-            searchResults.append(card);
-            fitCardTitle(card);
-        });
+        searchSnapshot = {
+            query: trimmed,
+            matches,
+            total: Number(data.total_results) || matches.length,
+            state: "ready"
+        };
+        renderSearchSnapshot();
     } catch (error) {
         if (requestId !== searchRequestId) {
             return;
         }
 
         console.error("Search failed:", error);
-        searchStatus.textContent = "Unable to search right now. Try again.";
+        searchSnapshot = {
+            query: trimmed,
+            matches: [],
+            total: 0,
+            state: "error"
+        };
+        renderSearchSnapshot();
     }
 }
 
@@ -2464,6 +2678,8 @@ let discoverGenre = "All";
 let discoverLanguage = "All";
 let discoverRequestId = 0;
 let discoverGenreNames = null;
+let discoverCatalogItems = [];
+let discoverCatalogState = "idle";
 
 function discoverGenreName(id) {
     return discoverGenreNames?.get(Number(id)) || "";
@@ -2496,14 +2712,14 @@ async function loadDiscoverGenreNames() {
 
 function createDiscoverCard(media) {
     const isMovie = (media.media_type || "movie") !== "tv";
-    const typeLabel = isMovie ? "Movie" : "TV Show";
-    const title = media.title || media.name || "Untitled";
+    const typeLabel = t(isMovie ? "Movie" : "TV Show");
+    const title = media.title || media.name || t("Untitled");
     const releaseDate = media.release_date || media.first_air_date || "";
     const year = releaseDate.slice(0, 4) || "—";
     const rating = Number(media.vote_average || 0).toFixed(1);
     const genreName =
         discoverGenreName(media.genre_ids?.[0]) ||
-        (discoverGenre !== "All" ? discoverGenre : typeLabel);
+        (discoverGenre !== "All" ? t(discoverGenre) : typeLabel);
 
     const card = document.createElement("article");
     card.className = "movie-card";
@@ -2517,7 +2733,7 @@ function createDiscoverCard(media) {
     if (media.poster_path) {
         const image = document.createElement("img");
         image.src = imageUrl(media.poster_path, DISCOVER_POSTER_SIZE);
-        image.alt = `${title} poster`;
+        image.alt = t("{title} poster", { title });
         image.loading = "lazy";
         image.decoding = "async";
         posterWrap.append(image);
@@ -2551,6 +2767,43 @@ function createDiscoverCard(media) {
     return card;
 }
 
+function renderDiscoverCatalog({ animate = true } = {}) {
+    const count = discoverRoot?.querySelector("#result-count");
+    const empty = discoverRoot?.querySelector("#empty-state");
+
+    if (!discoverGrid || !count || !empty) {
+        return;
+    }
+
+    discoverGrid.replaceChildren();
+    empty.hidden = true;
+
+    if (discoverCatalogState === "loading") {
+        count.textContent = t("Loading…");
+        return;
+    }
+
+    if (discoverCatalogState === "error") {
+        count.textContent = t("Unable to load titles right now.");
+        return;
+    }
+
+    discoverCatalogItems.forEach((media, index) => {
+        const card = createDiscoverCard(media);
+
+        if (animate) {
+            card.style.animationDelay = `${index * 35}ms`;
+        }
+
+        discoverGrid.append(card);
+    });
+
+    count.textContent = discoverCatalogItems.length === 1
+        ? t("1 title")
+        : t("{count} titles", { count: discoverCatalogItems.length });
+    empty.hidden = discoverCatalogItems.length !== 0;
+}
+
 async function loadDiscoverCatalog() {
     const count = discoverRoot.querySelector("#result-count");
     const empty = discoverRoot.querySelector("#empty-state");
@@ -2561,9 +2814,8 @@ async function loadDiscoverCatalog() {
 
     const requestId = ++discoverRequestId;
 
-    discoverGrid.replaceChildren();
-    empty.hidden = true;
-    count.textContent = "Loading…";
+    discoverCatalogState = "loading";
+    renderDiscoverCatalog();
 
     await loadDiscoverGenreNames();
 
@@ -2609,25 +2861,20 @@ async function loadDiscoverCatalog() {
             return;
         }
 
-        const cards = items
+        discoverCatalogItems = items
             .filter(media => media.poster_path)
             .slice(0, 18);
-
-        cards.forEach((media, index) => {
-            const card = createDiscoverCard(media);
-            card.style.animationDelay = `${index * 35}ms`;
-            discoverGrid.append(card);
-        });
-
-        count.textContent = `${cards.length} ${cards.length === 1 ? "title" : "titles"}`;
-        empty.hidden = cards.length !== 0;
+        discoverCatalogState = "ready";
+        renderDiscoverCatalog();
     } catch (error) {
         if (requestId !== discoverRequestId) {
             return;
         }
 
         console.error("Could not load the discover catalog:", error);
-        count.textContent = "Unable to load titles right now.";
+        discoverCatalogItems = [];
+        discoverCatalogState = "error";
+        renderDiscoverCatalog({ animate: false });
     }
 }
 
@@ -2635,6 +2882,8 @@ async function loadDiscoverCatalog() {
 // artwork without another TMDB request.
 let spotlightBackdropPath = "";
 let spotlightLogoPath = "";
+let spotlightPick = null;
+let spotlightState = "idle";
 
 function updateSpotlightArtwork() {
     const image = discoverRoot?.querySelector("#spotlight-image");
@@ -2647,6 +2896,61 @@ function updateSpotlightArtwork() {
     if (logo && spotlightLogoPath) {
         logo.src = imageUrl(spotlightLogoPath, logoSize());
     }
+}
+
+function renderSpotlight() {
+    const meta = discoverRoot?.querySelector("#spotlight-meta");
+    const logo = discoverRoot?.querySelector("#spotlight-logo");
+    const title = discoverRoot?.querySelector("#spotlight-title");
+    const description = discoverRoot?.querySelector("#spotlight-description");
+    const rating = discoverRoot?.querySelector("#spotlight-rating");
+
+    if (!meta || !title || !description || !rating) {
+        return;
+    }
+
+    if (spotlightState === "unavailable") {
+        meta.textContent = t("FEATURED PICK");
+        title.textContent = t("Spotlight unavailable");
+        description.textContent = t("TMDB returned no spotlight pick this week.");
+        rating.textContent = "";
+        return;
+    }
+
+    if (spotlightState === "error") {
+        meta.textContent = t("FEATURED PICK");
+        title.textContent = t("Spotlight unavailable");
+        description.textContent = t("Unable to reach TMDB right now.");
+        rating.textContent = "";
+        return;
+    }
+
+    if (spotlightState !== "ready" || !spotlightPick) {
+        return;
+    }
+
+    const pickTitle = spotlightPick.title || spotlightPick.name || t("Untitled");
+    const year = (spotlightPick.release_date || spotlightPick.first_air_date || "").slice(0, 4) || "—";
+    const kind = spotlightPick.media_type === "tv" ? "TV" : "MOVIE";
+    const mood = (discoverGenreName(spotlightPick.genre_ids?.[0]) || t(kind)).toUpperCase();
+
+    meta.textContent = t("FEATURED PICK • {year} • {mood}", { year, mood });
+    title.textContent = pickTitle;
+
+    if (logo) {
+        logo.alt = t("{title} logo", { title: pickTitle });
+    }
+
+    const overview = (spotlightPick.overview || "").trim();
+
+    description.textContent = overview.length > 160
+        ? `${overview.slice(0, 160).trimEnd()}…`
+        : overview || t("No synopsis available yet.");
+
+    const score = Number(spotlightPick.vote_average || 0).toFixed(1);
+
+    rating.textContent = "";
+    rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
 }
 
 async function loadDiscoverSpotlight() {
@@ -2668,26 +2972,23 @@ async function loadDiscoverSpotlight() {
         );
 
         if (!pick) {
-            title.textContent = "Spotlight unavailable";
-            description.textContent = "TMDB returned no spotlight pick this week.";
+            spotlightPick = null;
+            spotlightState = "unavailable";
+            renderSpotlight();
             return;
         }
 
         await loadDiscoverGenreNames();
 
-        const pickTitle = pick.title || pick.name || "Untitled";
-        const year = (pick.release_date || pick.first_air_date || "").slice(0, 4) || "—";
-        const kind = pick.media_type === "tv" ? "TV" : "MOVIE";
-        const mood = (discoverGenreName(pick.genre_ids?.[0]) || kind).toUpperCase();
-
+        spotlightPick = pick;
+        spotlightState = "ready";
         spotlightBackdropPath = pick.backdrop_path;
         image.src = imageUrl(spotlightBackdropPath, backdropSize());
         image.alt = "";
-        meta.textContent = `FEATURED PICK • ${year} • ${mood}`;
 
         // Text title first so there is always a fallback, then swap in
         // the TMDB-served logo when one is available.
-        title.textContent = pickTitle;
+        renderSpotlight();
         title.hidden = false;
 
         if (logo) {
@@ -2711,9 +3012,11 @@ async function loadDiscoverSpotlight() {
                 logos[0];
 
             if (selectedLogo?.file_path && logo) {
+                const pickTitle = pick.title || pick.name || t("Untitled");
+
                 spotlightLogoPath = selectedLogo.file_path;
                 logo.src = imageUrl(spotlightLogoPath, logoSize());
-                logo.alt = `${pickTitle} logo`;
+                logo.alt = t("{title} logo", { title: pickTitle });
                 logo.hidden = false;
                 title.hidden = true;
 
@@ -2725,19 +3028,11 @@ async function loadDiscoverSpotlight() {
         }).catch(() => {
             // Logo is progressive enhancement; the text title stays.
         });
-
-        const overview = (pick.overview || "").trim();
-        description.textContent = overview.length > 160
-            ? `${overview.slice(0, 160).trimEnd()}…`
-            : overview || "No synopsis available yet.";
-
-        const score = Number(pick.vote_average || 0).toFixed(1);
-        rating.textContent = "";
-        rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
     } catch (error) {
         console.error("Could not load the discover spotlight:", error);
-        title.textContent = "Spotlight unavailable";
-        description.textContent = "Unable to reach TMDB right now.";
+        spotlightPick = null;
+        spotlightState = "error";
+        renderSpotlight();
     }
 }
 
@@ -2758,7 +3053,7 @@ function syncGenreDropdown(genre) {
     const label = discoverRoot.querySelector("#genre-dropdown-label");
 
     if (label) {
-        label.textContent = match.dataset.label || match.value;
+        label.textContent = t(match.dataset.label || match.value);
     }
 }
 
@@ -2795,7 +3090,7 @@ function syncLanguageDropdown(language) {
     const label = discoverRoot.querySelector("#language-dropdown-label");
 
     if (label) {
-        label.textContent = match.dataset.label || match.value;
+        label.textContent = t(match.dataset.label || match.value);
     }
 }
 
@@ -2961,4 +3256,38 @@ mobileMedia.addEventListener("change", () => {
     }
 
     updateSpotlightArtwork();
+});
+// The Settings page applies the saved language to the document, then emits
+// this event. Re-render cached content so runtime copy follows immediately
+// without repeating any TMDB requests.
+document.addEventListener("bastet:languagechange", () => {
+    const movie = featuredCache.get(currentFeaturedIndex);
+
+    if (movie) {
+        renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
+    }
+
+    createCarouselDots(currentFeaturedIndex);
+    renderContinueWatching({ animate: false });
+    renderTrending({ animate: false });
+    renderNewOnStreaming({ animate: false });
+    renderSearchSnapshot();
+
+    const heroStatus = document.querySelector("#app-status");
+
+    if (heroStatus && !heroStatus.hidden && heroStatusKey) {
+        heroStatus.textContent = t(heroStatusKey);
+    }
+
+    if (discoverBooted) {
+        renderDiscoverCatalog({ animate: false });
+        renderSpotlight();
+        syncGenreDropdown(discoverGenre);
+        syncLanguageDropdown(discoverLanguage);
+    }
+
+    syncWatchlistControls();
+    refreshLibraryDates();
+    clearLibraryStatus();
+    fitNavLabels();
 });
