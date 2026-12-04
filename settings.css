@@ -714,13 +714,6 @@
   .sp-scope .sp-action-buttons .sp-button { padding-inline: 12px; }
 }
 
-/* Longer translations make side-by-side actions overflow below ~500px.
-   Stack them so Reset and Save changes stay fully visible and tappable. */
-@media (max-width: 500px) {
-  .sp-scope .sp-action-buttons { grid-template-columns: 1fr; }
-  .sp-scope .sp-action-buttons .sp-button { width: 100%; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sp-scope *,
   .sp-scope *::before,
