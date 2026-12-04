@@ -1,0 +1,2088 @@
+/* Bastet Movie Details — every rule is scoped to .md-page. */
+
+.md-page {
+    background: var(--bg);
+}
+
+.md-page [hidden] {
+    display: none !important;
+}
+
+/* The page is a single full-bleed composition. The fixed backdrop is
+   the body; sections sit directly on it instead of inside cards. */
+.md-main {
+    position: relative;
+    z-index: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+}
+
+.md-page a:focus-visible,
+.md-page button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+/* Visually hidden live regions. */
+.md-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Back control, matching the floating navigation language. It sits
+   over the hero and scrolls away with it so it never covers sections. */
+.md-back {
+    position: absolute;
+    top: 22px;
+    left: calc(72px + clamp(18px, 3vw, 40px));
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line-frost);
+    border-radius: 50%;
+    background: var(--tint-control);
+    color: var(--text-strong);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transition:
+        background-color var(--motion-duration-short4) var(--motion-ease-standard),
+        color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-back .material-symbols-rounded {
+    font-size: 21px;
+}
+
+.md-back:hover {
+    background: var(--tint-control-hover);
+    color: var(--text-primary);
+}
+
+.md-back-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Hero: full-bleed backdrop with the title lockup on top.
+   —————————————————————————————————————————————————————————— */
+.md-hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(620px, 88vh, 920px);
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.md-hero-art {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* The poster stays sharp; the sections below carry the blur. */
+.md-backdrop {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+}
+
+.md-hero-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background-image:
+        linear-gradient(
+            180deg,
+            rgba(var(--bg-rgb), 0.32) 0%,
+            rgba(var(--bg-rgb), 0) 18%
+        ),
+        linear-gradient(
+            0deg,
+            rgba(var(--bg-rgb), 0.7) 0%,
+            rgba(var(--bg-rgb), 0.45) 16%,
+            rgba(var(--bg-rgb), 0.05) 52%
+        ),
+        linear-gradient(
+            90deg,
+            rgba(var(--bg-rgb), 0.94) 0%,
+            rgba(var(--bg-rgb), 0.66) 38%,
+            rgba(var(--bg-rgb), 0.16) 72%,
+            rgba(var(--bg-rgb), 0) 100%
+        );
+}
+
+.md-hero-body {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1040px;
+    padding: 0 calc(72px + clamp(20px, 4vw, 56px)) clamp(56px, 7vw, 96px)
+        calc(72px + clamp(20px, 4vw, 56px));
+}
+
+.md-hero-copy {
+    min-width: 0;
+    max-width: 760px;
+    text-shadow: 0 2px 18px var(--shadow-text);
+}
+
+.md-title {
+    display: -webkit-box;
+    max-width: 16ch;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-display);
+    font-family: "Bodoni 72", "Didot", "Times New Roman", serif;
+    font-size: clamp(44px, 6.4vw, 92px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+    text-shadow: 0 4px 34px rgba(var(--shadow-rgb), 0.55);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.md-tagline {
+    display: -webkit-box;
+    max-width: 60ch;
+    margin: 14px 0 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    font-size: 15px;
+    font-style: italic;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.md-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 0;
+    color: var(--text-strong);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.md-meta-separator {
+    color: var(--text-separator);
+}
+
+.md-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.md-rating .material-symbols-rounded {
+    font-size: 17px;
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+
+.md-meta-faint {
+    color: var(--text-faint);
+    font-weight: 500;
+}
+
+.md-certification {
+    padding: 1px 7px;
+    border: 1px solid var(--line-frost-strong);
+    border-radius: 4px;
+    background: rgba(var(--bg-rgb), 0.3);
+    color: var(--text-strong);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.md-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 12px 0 0;
+    padding: 0;
+    color: var(--text-soft);
+    font-size: 13.5px;
+    font-weight: 550;
+    line-height: 1.5;
+    list-style: none;
+}
+
+.md-genres li + li::before {
+    content: "·";
+    margin: 0 8px;
+    color: var(--text-separator);
+}
+
+.md-overview {
+    max-width: 62ch;
+    margin: 18px 0 0;
+    color: var(--text-body);
+    font-size: clamp(14px, 1.2vw, 16px);
+    line-height: 1.65;
+}
+
+.md-overview.is-missing {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.md-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.md-page .md-watchlist {
+    min-width: 190px;
+    min-height: 48px;
+    justify-content: center;
+    padding: 0 26px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.md-page .md-watchlist .material-symbols-rounded {
+    margin-right: 8px;
+    font-size: 20px;
+    transition: font-variation-settings var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-watchlist[aria-pressed="true"] .material-symbols-rounded {
+    font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20;
+}
+
+.md-watchlist-status {
+    min-height: 18px;
+    margin: 10px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Body: one continuous scroll over a blurred, dimmed backdrop.
+   —————————————————————————————————————————————————————————— */
+.md-body {
+    position: relative;
+    z-index: 1;
+    padding: clamp(36px, 5vw, 64px) calc(72px + clamp(20px, 4vw, 56px)) 72px;
+    background: linear-gradient(
+        180deg,
+        rgba(var(--bg-rgb), 0.6) 0%,
+        rgba(var(--bg-rgb), 0.72) 220px,
+        rgba(var(--bg-rgb), 0.8) 100%
+    );
+    -webkit-backdrop-filter: blur(40px) saturate(130%);
+    backdrop-filter: blur(40px) saturate(130%);
+}
+
+.md-section {
+    margin: 0 0 clamp(38px, 5vw, 58px);
+}
+
+.md-section h2 {
+    margin: 0 0 16px;
+    color: var(--text-primary);
+    font-size: clamp(20px, 2.2vw, 26px);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+}
+
+.md-section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+    margin-bottom: 16px;
+}
+
+.md-section-heading h2 {
+    margin: 0;
+}
+
+.md-section-meta {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: right;
+}
+
+.md-note {
+    margin: 14px 0 0;
+    color: var(--text-faint);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Production
+   —————————————————————————————————————————————————————————— */
+.md-production {
+    display: flex;
+    gap: 12px;
+    margin: 0;
+    padding: 2px 2px 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    list-style: none;
+}
+
+.md-production-item {
+    flex: 0 0 auto;
+}
+
+.md-production-tile {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    padding: 10px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--text-strong);
+    color: var(--bg);
+    box-shadow: 0 8px 20px rgba(var(--shadow-rgb), 0.25);
+}
+
+.md-production-tile img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.md-production-fallback {
+    color: var(--bg);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Seasons and episodes
+   —————————————————————————————————————————————————————————— */
+.md-season-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 112px;
+    gap: 12px;
+    margin: 0;
+    padding: 2px 2px 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.md-season-tab {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    appearance: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.md-season-art {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 10px;
+    background: var(--surface-placeholder);
+    transition:
+        border-color var(--motion-duration-short4) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-season-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-season-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+}
+
+.md-season-tab:hover .md-season-art {
+    border-color: var(--line-frost-strong);
+}
+
+.md-season-tab[aria-selected="true"] .md-season-art {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+.md-season-name {
+    margin: 8px 0 0;
+    overflow: hidden;
+    color: var(--text-strong);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.md-season-count {
+    margin: 2px 0 0;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+
+.md-season-panel {
+    margin-top: 18px;
+}
+
+.md-season-panel:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 12px;
+}
+
+.md-episodes,
+.md-episodes-loading {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(260px, 300px);
+    gap: 12px;
+    margin: 0;
+    padding: 2px 2px 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.md-episodes {
+    list-style: none;
+}
+
+.md-episodes-loading {
+    overflow: hidden;
+}
+
+.md-episode-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 14px;
+    background: var(--surface-raised);
+}
+
+.md-episode-art {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--surface-placeholder);
+}
+
+.md-episode-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-episode-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+}
+
+.md-episode-placeholder .material-symbols-rounded {
+    font-size: 28px;
+}
+
+.md-episode-number {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1;
+    padding: 4px 8px;
+    border: 1px solid var(--line-frost);
+    border-radius: 999px;
+    background: var(--tint-control);
+    color: var(--text-strong);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.md-episode-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+}
+
+.md-episode-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+}
+
+.md-episode-overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.md-episode-overview.is-missing {
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+.md-episode-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: auto 0 0;
+    padding-top: 2px;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.md-episode-meta-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.md-episode-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--text-muted);
+}
+
+.md-episode-rating .material-symbols-rounded {
+    font-size: 14px;
+}
+
+.md-episode-air {
+    margin-left: auto;
+}
+
+.md-episode-skeleton {
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 14px;
+    background: var(--surface-raised);
+}
+
+.md-episode-skeleton-art {
+    aspect-ratio: 16 / 9;
+}
+
+.md-episode-skeleton-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+}
+
+.md-episode-skeleton-line {
+    width: 100%;
+    height: 12px;
+    border-radius: 6px;
+}
+
+.md-episode-skeleton-line--title {
+    width: 65%;
+    height: 16px;
+}
+
+.md-episode-skeleton-line--short {
+    width: 45%;
+}
+
+.md-episodes-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line-frost);
+    border-bottom: 1px solid var(--line-frost);
+    background: transparent;
+}
+
+.md-episodes-error p {
+    flex: 1 1 220px;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.md-episodes-error .quiet-button {
+    flex: none;
+    margin-left: auto;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Collection / sequels — one horizontal row.
+   —————————————————————————————————————————————————————————— */
+.md-collection-list,
+.md-collection-loading {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 132px;
+    gap: 14px;
+    margin: 0;
+    padding: 2px 2px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+}
+
+.md-collection-list {
+    list-style: none;
+}
+
+.md-collection-loading {
+    overflow: hidden;
+}
+
+.md-collection-item {
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.md-collection-card {
+    display: block;
+    min-width: 0;
+    border-radius: 10px;
+}
+
+.md-collection-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 10px;
+    background: var(--surface-placeholder);
+    transition: border-color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-collection-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-collection-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+}
+
+.md-collection-placeholder .material-symbols-rounded {
+    font-size: 30px;
+}
+
+.md-collection-card:hover .md-collection-art {
+    border-color: var(--line-frost-strong);
+}
+
+.md-collection-current {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.md-collection-title {
+    display: -webkit-box;
+    min-height: 2.7em;
+    margin: 8px 0 0;
+    overflow: hidden;
+    color: var(--text-strong);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.md-collection-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    margin: 3px 0 0;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.md-collection-meta .material-symbols-rounded {
+    font-size: 14px;
+}
+
+.md-collection-skeleton {
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Cast — circular portraits in one horizontal row.
+   —————————————————————————————————————————————————————————— */
+.md-cast {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 104px;
+    gap: 18px;
+    margin: 0;
+    padding: 2px 2px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    list-style: none;
+}
+
+.md-cast-card {
+    min-width: 0;
+    text-align: center;
+    scroll-snap-align: start;
+}
+
+.md-cast-art {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 50%;
+    background: var(--surface-placeholder);
+}
+
+/* Photos sit above the placeholder; the person icon only shows when
+   an actor has no profile image. */
+.md-cast-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-cast-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+}
+
+.md-cast-placeholder .material-symbols-rounded {
+    font-size: 30px;
+}
+
+.md-cast-name {
+    display: -webkit-box;
+    margin: 9px 0 0;
+    overflow: hidden;
+    color: var(--text-strong);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.md-cast-role {
+    display: -webkit-box;
+    margin: 2px 0 0;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* The portrait is the control; the name and role stay as caption text. */
+.md-cast-button {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    appearance: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.md-cast-button .md-cast-art {
+    transition: border-color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-cast-button img {
+    transition: transform var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-cast-button:hover .md-cast-art {
+    border-color: var(--line-frost-strong);
+}
+
+.md-cast-button:hover img {
+    transform: scale(1.04);
+}
+
+/* ——————————————————————————————————————————————————————————
+   Trailers — one horizontal row.
+   —————————————————————————————————————————————————————————— */
+.md-trailers-list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(240px, 300px);
+    gap: 16px;
+    margin: 0;
+    padding: 2px 2px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    list-style: none;
+}
+
+.md-trailer-item {
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.md-trailer-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    appearance: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.md-trailer-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 12px;
+    background: var(--surface-placeholder);
+    transition: border-color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-trailer-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-trailer-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+}
+
+.md-trailer-placeholder .material-symbols-rounded {
+    font-size: 30px;
+}
+
+.md-trailer-play {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    background: rgba(var(--shadow-rgb), 0.16);
+    transition: background var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-trailer-play-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--line-frost-strong);
+    border-radius: 50%;
+    background: var(--tint-control);
+    color: var(--text-strong);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition:
+        background var(--motion-duration-short4) var(--motion-ease-standard),
+        color var(--motion-duration-short4) var(--motion-ease-standard),
+        transform var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-trailer-play-icon .material-symbols-rounded {
+    font-size: 26px;
+}
+
+.md-trailer-type {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    padding: 4px 8px;
+    border: 1px solid var(--line-frost);
+    border-radius: 999px;
+    background: var(--tint-control);
+    color: var(--text-strong);
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.md-trailer-card:hover .md-trailer-art {
+    border-color: var(--line-frost-strong);
+}
+
+.md-trailer-card:hover .md-trailer-play {
+    background: rgba(var(--shadow-rgb), 0.26);
+}
+
+.md-trailer-card:hover .md-trailer-play-icon {
+    background: var(--accent);
+    color: var(--accent-ink);
+    transform: scale(1.04);
+}
+
+.md-trailer-title {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-strong);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.md-trailer-meta {
+    display: block;
+    margin-top: -2px;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+/* ——————————————————————————————————————————————————————————
+   More Like This — one horizontal row.
+   —————————————————————————————————————————————————————————— */
+.md-more-list,
+.md-more-loading {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 148px;
+    gap: 14px;
+    margin: 0;
+    padding: 2px 2px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+}
+
+.md-more-list {
+    list-style: none;
+}
+
+.md-more-loading {
+    overflow: hidden;
+}
+
+.md-more-item {
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.md-more-card {
+    display: block;
+    min-width: 0;
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.md-more-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 10px;
+    background: var(--surface-placeholder);
+    transition: border-color var(--motion-duration-short4) var(--motion-ease-standard);
+}
+
+.md-more-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-more-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-faint);
+}
+
+.md-more-placeholder .material-symbols-rounded {
+    font-size: 30px;
+}
+
+.md-more-card:hover .md-more-art {
+    border-color: var(--line-frost-strong);
+}
+
+.md-more-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 10px;
+}
+
+.md-more-title {
+    display: -webkit-box;
+    min-height: 2.7em;
+    margin: 9px 0 0;
+    overflow: hidden;
+    color: var(--text-strong);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.md-more-meta {
+    margin: 3px 0 0;
+    color: var(--text-faint);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.md-more-skeleton {
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Movie / series details — always the final section, never a sidebar.
+   —————————————————————————————————————————————————————————— */
+.md-facts {
+    max-width: 760px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.md-fact-list {
+    margin: 0;
+    border-top: 1px solid var(--line-frost);
+}
+
+.md-fact {
+    display: grid;
+    grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: baseline;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-frost);
+}
+
+.md-fact dt {
+    color: var(--text-soft);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.md-fact dd {
+    margin: 0;
+    color: var(--text-body);
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.md-note--attribution {
+    margin-top: 20px;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 11px;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Trailer player dialog
+   —————————————————————————————————————————————————————————— */
+.md-trailer-dialog {
+    width: min(960px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(90vh, 820px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--line-frost-strong);
+    border-radius: 24px;
+    background: var(--surface-raised);
+    color: var(--text-body);
+    box-shadow: 0 24px 70px rgba(var(--shadow-rgb), 0.55);
+}
+
+.md-trailer-dialog[open] {
+    animation: md-person-enter var(--motion-duration-medium1) var(--motion-ease-standard-decelerate);
+}
+
+.md-trailer-dialog::backdrop {
+    background: rgba(var(--shadow-rgb), 0.78);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.md-page.md-trailer-open {
+    overflow: hidden;
+}
+
+.md-trailer-panel {
+    position: relative;
+}
+
+.md-trailer-frame-wrap {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 23px 23px 0 0;
+    background: var(--bg);
+}
+
+.md-trailer-frame-wrap iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.md-trailer-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding: 18px 22px 20px;
+}
+
+.md-trailer-caption-copy {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.md-trailer-caption h2 {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: clamp(18px, 2.4vw, 22px);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.md-trailer-caption p {
+    margin: 5px 0 0;
+    color: var(--text-faint);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.md-trailer-external {
+    flex: none;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.md-trailer-external .material-symbols-rounded {
+    font-size: 16px;
+    color: var(--text-faint);
+}
+
+/* ——————————————————————————————————————————————————————————
+   Actor profile dialog
+   —————————————————————————————————————————————————————————— */
+.md-person-dialog {
+    width: min(880px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(88vh, 760px);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line-frost-strong);
+    border-radius: 24px;
+    background: var(--surface-raised);
+    color: var(--text-body);
+    box-shadow: 0 24px 70px rgba(var(--shadow-rgb), 0.55);
+}
+
+.md-person-dialog[open] {
+    animation: md-person-enter var(--motion-duration-medium1) var(--motion-ease-standard-decelerate);
+}
+
+.md-person-dialog::backdrop {
+    background: rgba(var(--shadow-rgb), 0.72);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.md-page.md-person-open {
+    overflow: hidden;
+}
+
+.md-person-panel {
+    position: relative;
+    max-height: inherit;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.md-person-close,
+.md-trailer-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line-frost);
+    border-radius: 50%;
+    background: var(--tint-control);
+    color: var(--text-quiet);
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.md-person-close:hover,
+.md-trailer-close:hover {
+    background: var(--tint-control-hover);
+    color: var(--text-strong);
+}
+
+.md-person-close .material-symbols-rounded,
+.md-trailer-close .material-symbols-rounded {
+    font-size: 20px;
+}
+
+.md-person-content {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas:
+        "art copy"
+        "art bio";
+    align-items: start;
+    gap: 22px 28px;
+    max-height: inherit;
+    padding: 56px 28px 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.md-person-art {
+    grid-area: art;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line-frost);
+    border-radius: 14px;
+    background: var(--surface-placeholder);
+}
+
+.md-person-art img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.md-person-copy {
+    grid-area: copy;
+    min-width: 0;
+}
+
+.md-person-eyebrow {
+    margin: 0 0 6px;
+    color: var(--text-faint);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.md-person-copy h2 {
+    margin: 0;
+    font-size: clamp(24px, 3vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+.md-person-role {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.md-person-facts {
+    display: grid;
+    gap: 10px;
+    margin: 20px 0 0;
+}
+
+.md-person-fact {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+}
+
+.md-person-fact dt {
+    color: var(--text-faint);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.md-person-fact dd {
+    margin: 0;
+    color: var(--text-body);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.md-person-bio {
+    grid-area: bio;
+    min-width: 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-frost);
+}
+
+.md-person-bio h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+}
+
+.md-person-bio-text {
+    margin: 0;
+    color: var(--text-body);
+    font-size: 13.5px;
+    line-height: 1.65;
+    white-space: pre-line;
+}
+
+.md-person-bio-text.is-missing {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.md-person-loading {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+    max-height: inherit;
+    padding: 56px 28px 32px;
+    overflow-y: auto;
+}
+
+.md-person-loading-art {
+    aspect-ratio: 2 / 3;
+    width: 100%;
+    border-radius: 14px;
+}
+
+.md-person-loading-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 4px;
+}
+
+.md-person-loading-line {
+    width: 100%;
+    height: 14px;
+    border-radius: 8px;
+}
+
+.md-person-loading-line--eyebrow {
+    width: 72px;
+    height: 10px;
+}
+
+.md-person-loading-line--title {
+    width: min(68%, 260px);
+    height: 34px;
+}
+
+.md-person-loading-line--medium {
+    width: min(52%, 200px);
+}
+
+.md-person-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 28px 40px;
+    text-align: center;
+}
+
+.md-person-error-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line-frost);
+    border-radius: 50%;
+    background: var(--surface-control);
+    color: var(--text-muted);
+    font-size: 24px;
+}
+
+.md-person-error-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+}
+
+.md-person-error-message {
+    max-width: 44ch;
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.md-person-error .quiet-button {
+    margin-top: 20px;
+}
+
+@keyframes md-person-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ——————————————————————————————————————————————————————————
+   Error state
+   —————————————————————————————————————————————————————————— */
+.md-error {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 72vh;
+    margin: 0;
+    padding: 80px 24px;
+    border: 0;
+    background: transparent;
+    text-align: center;
+}
+
+.md-error-icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 18px;
+    border: 1px solid var(--line-frost);
+    border-radius: 50%;
+    background: var(--surface-control);
+    color: var(--text-muted);
+    font-size: 26px;
+}
+
+.md-error h1 {
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: clamp(22px, 3vw, 28px);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+.md-error p {
+    max-width: 52ch;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.md-error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.md-error-actions .quiet-button {
+    text-decoration: none;
+}
+
+/* ——————————————————————————————————————————————————————————
+   Loading skeleton
+   —————————————————————————————————————————————————————————— */
+.md-skeleton {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+}
+
+.md-skeleton-hero {
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(620px, 78vh, 820px);
+    padding: 0 calc(72px + clamp(20px, 4vw, 56px)) clamp(56px, 7vw, 96px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.md-skeleton-block {
+    border-radius: 10px;
+    background:
+        linear-gradient(
+            90deg,
+            var(--control-frost) 0%,
+            var(--line-frost-strong) 50%,
+            var(--control-frost) 100%
+        );
+    background-size: 220% 100%;
+    animation: md-shimmer 1.5s linear infinite;
+}
+
+.md-skeleton-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 760px;
+    padding-bottom: 0;
+}
+
+.md-skeleton-line {
+    height: 14px;
+    width: 100%;
+    max-width: 560px;
+}
+
+.md-skeleton-line--short {
+    width: 120px;
+    height: 10px;
+}
+
+.md-skeleton-line--title {
+    width: min(70%, 420px);
+    height: 42px;
+}
+
+.md-skeleton-line--medium {
+    width: min(55%, 320px);
+}
+
+.md-skeleton-pill {
+    width: 190px;
+    height: 48px;
+    margin-top: 10px;
+    border-radius: 999px;
+}
+
+.md-skeleton-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 40px calc(72px + clamp(20px, 4vw, 56px)) 0;
+}
+
+@keyframes md-shimmer {
+    from {
+        background-position: 120% 0;
+    }
+
+    to {
+        background-position: -120% 0;
+    }
+}
+
+/* ——————————————————————————————————————————————————————————
+   Responsive
+   —————————————————————————————————————————————————————————— */
+@media (max-width: 980px) {
+    .md-facts {
+        max-width: none;
+    }
+}
+
+/* Keep the mobile floating nav clear of the last content block. */
+@media (max-width: 768px) {
+    .md-body {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-width: 768px) {
+    .md-back {
+        top: 14px;
+        left: 14px;
+        width: 42px;
+        height: 42px;
+    }
+
+    .md-hero {
+        min-height: 78vh;
+    }
+
+    .md-hero-body {
+        padding: 0 18px 52px;
+    }
+
+    .md-title {
+        max-width: 15ch;
+        font-size: clamp(36px, 11.5vw, 56px);
+    }
+
+    .md-meta {
+        margin-top: 14px;
+        font-size: 13px;
+        gap: 8px;
+    }
+
+    .md-genres {
+        margin-top: 10px;
+        font-size: 12.5px;
+    }
+
+    .md-overview {
+        margin-top: 14px;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .md-actions {
+        margin-top: 22px;
+    }
+
+    .md-body {
+        padding: 30px 18px calc(92px + env(safe-area-inset-bottom));
+        background: linear-gradient(
+            180deg,
+            rgba(var(--bg-rgb), 0.64) 0%,
+            rgba(var(--bg-rgb), 0.76) 180px,
+            rgba(var(--bg-rgb), 0.84) 100%
+        );
+        -webkit-backdrop-filter: blur(30px) saturate(130%);
+        backdrop-filter: blur(30px) saturate(130%);
+    }
+
+    .md-section {
+        margin-bottom: 36px;
+    }
+
+    .md-production-tile {
+        width: 56px;
+        height: 56px;
+        padding: 9px;
+    }
+
+    .md-cast {
+        grid-auto-columns: 88px;
+        gap: 14px;
+    }
+
+    .md-trailers-list {
+        grid-auto-columns: minmax(220px, 260px);
+        gap: 12px;
+    }
+
+    .md-collection-list,
+    .md-collection-loading {
+        grid-auto-columns: 112px;
+    }
+
+    .md-more-list,
+    .md-more-loading {
+        grid-auto-columns: 128px;
+    }
+
+    .md-fact {
+        grid-template-columns: minmax(110px, 150px) minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .md-season-tabs {
+        grid-auto-columns: 104px;
+    }
+
+    .md-episodes,
+    .md-episodes-loading {
+        grid-auto-columns: minmax(250px, 280px);
+    }
+
+    .md-skeleton-hero {
+        min-height: 72vh;
+        padding: 0 18px 52px;
+    }
+
+    .md-skeleton-body {
+        padding: 30px 18px 0;
+    }
+
+    .md-skeleton-line--title {
+        height: 30px;
+    }
+
+    .md-person-content {
+        grid-template-columns: 160px minmax(0, 1fr);
+        gap: 20px;
+        padding: 52px 22px 22px;
+    }
+
+    .md-person-loading {
+        grid-template-columns: 160px minmax(0, 1fr);
+        gap: 20px;
+        padding: 52px 22px 26px;
+    }
+}
+
+@media (max-width: 560px) {
+    .md-title {
+        font-size: 36px;
+    }
+
+    .md-page .md-actions .primary-button,
+    .md-page .md-actions .quiet-button {
+        min-height: 42px;
+        padding: 0 18px;
+        font-size: 13px;
+    }
+
+    .md-page .md-watchlist {
+        min-width: 170px;
+        min-height: 44px;
+    }
+
+    .md-cast {
+        grid-auto-columns: 82px;
+    }
+
+    .md-trailers-list {
+        grid-auto-columns: 230px;
+    }
+
+    .md-collection-list,
+    .md-collection-loading {
+        grid-auto-columns: 104px;
+    }
+
+    .md-more-list,
+    .md-more-loading {
+        grid-auto-columns: 120px;
+    }
+
+    .md-fact {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+        padding: 12px 0;
+    }
+
+    .md-fact dt {
+        font-size: 11.5px;
+    }
+
+    .md-fact dd {
+        font-size: 13px;
+    }
+
+    .md-section-heading {
+        align-items: flex-start;
+    }
+
+    .md-section-meta {
+        text-align: left;
+    }
+
+    .md-season-tabs {
+        grid-auto-columns: 96px;
+    }
+
+    .md-episodes,
+    .md-episodes-loading {
+        grid-auto-columns: minmax(240px, 280px);
+    }
+
+    .md-episode-air {
+        margin-left: 0;
+    }
+
+    .md-person-dialog {
+        width: calc(100vw - 20px);
+        max-height: min(90vh, 760px);
+        border-radius: 20px;
+    }
+
+    .md-trailer-dialog {
+        width: calc(100vw - 20px);
+        max-height: calc(100vh - 20px);
+        border-radius: 20px;
+    }
+
+    .md-trailer-frame-wrap {
+        border-radius: 19px 19px 0 0;
+    }
+
+    .md-trailer-caption {
+        padding: 14px 16px 18px;
+    }
+
+    .md-trailer-external {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .md-person-content {
+        grid-template-columns: 104px minmax(0, 1fr);
+        grid-template-areas:
+            "art copy"
+            "bio bio";
+        gap: 20px 16px;
+        padding: 52px 18px 22px;
+    }
+
+    .md-person-loading {
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 16px;
+        padding: 52px 18px 24px;
+    }
+
+    .md-person-loading-line--title {
+        height: 26px;
+    }
+
+    .md-person-fact {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+    }
+
+    .md-person-fact dt {
+        font-size: 10px;
+    }
+
+    .md-person-error {
+        padding: 60px 20px 32px;
+    }
+
+    .md-person-close,
+    .md-trailer-close {
+        top: 10px;
+        right: 10px;
+    }
+}
+
+@media (max-width: 400px) {
+    .md-title {
+        font-size: 32px;
+    }
+
+    .md-tagline {
+        display: none;
+    }
+
+    .md-cast {
+        grid-auto-columns: 76px;
+    }
+
+    .md-collection-list,
+    .md-collection-loading {
+        grid-auto-columns: 96px;
+    }
+
+    .md-more-list,
+    .md-more-loading {
+        grid-auto-columns: 112px;
+    }
+
+    .md-season-tabs {
+        grid-auto-columns: 88px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .md-skeleton-block {
+        animation: none;
+    }
+
+    .md-person-dialog[open],
+    .md-trailer-dialog[open] {
+        animation: none;
+    }
+
+    .md-cast-button .md-cast-art,
+    .md-cast-button img {
+        transition: none;
+    }
+
+    .md-cast-button:hover img {
+        transform: none;
+    }
+
+    .md-season-art,
+    .md-collection-art,
+    .md-trailer-art,
+    .md-trailer-play,
+    .md-trailer-play-icon,
+    .md-more-art {
+        transition: none;
+    }
+
+    .md-trailer-card:hover .md-trailer-play-icon {
+        transform: none;
+    }
+
+    .md-page .material-symbols-rounded,
+    .md-back {
+        transition: none;
+    }
+}
