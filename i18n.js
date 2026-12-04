@@ -70,6 +70,30 @@ const MESSAGES = {
     "Loading synopsis...": ["Cargando sinopsis...", "Chargement du synopsis...", "Inhaltsangabe wird geladen...", "सारांश लोड हो रहा है...", "സംഗ്രഹം ലോഡ് ചെയ്യുന്നു..."],
     "More Info": ["Más información", "Plus d'infos", "Mehr Infos", "अधिक जानकारी", "കൂടുതൽ വിവരങ്ങൾ"],
     "Watchlist": ["Mi lista", "Ma liste", "Merkliste", "वॉचलिस्ट", "വാച്ച്ലിസ്റ്റ്"],
+    "In Watchlist": ["En Mi lista", "Dans Ma liste", "In der Merkliste", "वॉचलिस्ट में है", "വാച്ച്ലിസ്റ്റിൽ ഉണ്ട്"],
+    "Add to watchlist: {title}": ["Añadir a Mi lista: {title}", "Ajouter à Ma liste : {title}", "Zu Merkliste hinzufügen: {title}", "वॉचलिस्ट में जोड़ें: {title}", "വാച്ച്ലിസ്റ്റിൽ ചേർക്കുക: {title}"],
+    "Remove from watchlist: {title}": ["Quitar de Mi lista: {title}", "Retirer de Ma liste : {title}", "Von Merkliste entfernen: {title}", "वॉचलिस्ट से हटाएँ: {title}", "വാച്ച്ലിസ്റ്റിൽ നിന്ന് നീക്കുക: {title}"],
+    "Add to watchlist": ["Añadir a Mi lista", "Ajouter à Ma liste", "Zu Merkliste hinzufügen", "वॉचलिस्ट में जोड़ें", "വാച്ച്ലിസ്റ്റിൽ ചേർക്കുക"],
+    "Remove from watchlist": ["Quitar de Mi lista", "Retirer de Ma liste", "Von Merkliste entfernen", "वॉचलिस्ट से हटाएँ", "വാച്ച്ലിസ്റ്റിൽ നിന്ന് നീക്കുക"],
+    "Add {title} to watchlist": ["Añadir {title} a Mi lista", "Ajouter {title} à Ma liste", "{title} zu Merkliste hinzufügen", "{title} को वॉचलिस्ट में जोड़ें", "{title} വാച്ച്ലിസ്റ്റിൽ ചേർക്കുക"],
+    "Remove {title} from watchlist": ["Quitar {title} de Mi lista", "Retirer {title} de Ma liste", "{title} von Merkliste entfernen", "{title} को वॉचलिस्ट से हटाएँ", "{title} വാച്ച്ലിസ്റ്റിൽ നിന്ന് നീക്കുക"],
+    "{title} added to your watchlist.": ["{title} se añadió a tu lista.", "{title} a été ajouté à votre liste.", "{title} wurde zu deiner Merkliste hinzugefügt.", "{title} आपकी वॉचलिस्ट में जोड़ दिया गया।", "{title} നിങ്ങളുടെ വാച്ച്ലിസ്റ്റിൽ ചേർത്തു."],
+    "{title} removed from your watchlist.": ["{title} se quitó de tu lista.", "{title} a été retiré de votre liste.", "{title} wurde von deiner Merkliste entfernt.", "{title} आपकी वॉचलिस्ट से हटा दिया गया।", "{title} നിങ്ങളുടെ വാച്ച്ലിസ്റ്റിൽ നിന്ന് നീക്കി."],
+    "{title} is updated for this tab only; browser storage is unavailable.": ["{title} se actualizó solo en esta pestaña; el almacenamiento del navegador no está disponible.", "{title} est mis à jour pour cet onglet uniquement ; le stockage du navigateur est indisponible.", "{title} wird nur für diesen Tab aktualisiert; Browserspeicher ist nicht verfügbar.", "{title} केवल इस टैब के लिए अपडेट किया गया; ब्राउज़र संग्रहण उपलब्ध नहीं है।", "{title} ഈ ടാബിൽ മാത്രം അപ്ഡേറ്റ് ചെയ്തു; ബ്രൗസർ സ്റ്റോറേജ് ലഭ്യമല്ല."],
+    "This title could not be updated in your watchlist.": ["No se pudo actualizar este título en tu lista.", "Ce titre n'a pas pu être mis à jour dans votre liste.", "Dieser Titel konnte in deiner Merkliste nicht aktualisiert werden.", "यह शीर्षक आपकी वॉचलिस्ट में अपडेट नहीं हो सका।", "ഈ ശീർഷകം നിങ്ങളുടെ വാച്ച്ലിസ്റ്റിൽ അപ്ഡേറ്റ് ചെയ്യാനായില്ല."],
+    "Library collections": ["Colecciones de la biblioteca", "Collections de la bibliothèque", "Bibliothekssammlungen", "लाइब्रेरी संग्रह", "ലൈബ്രറി ശേഖരങ്ങൾ"],
+    "History": ["Historial", "Historique", "Verlauf", "इतिहास", "ചരിത്രം"],
+    "Clear history": ["Borrar historial", "Effacer l'historique", "Verlauf löschen", "इतिहास साफ़ करें", "ചരിത്രം മായ്ക്കുക"],
+    "Nothing saved yet": ["Aún no hay nada guardado", "Rien d'enregistré pour l'instant", "Noch nichts gespeichert", "अभी कुछ सहेजा नहीं गया", "ഇതുവരെ ഒന്നും സംരക്ഷിച്ചിട്ടില്ല"],
+    "Save a movie or series with the heart button and it will be waiting here.": ["Guarda una película o serie con el botón del corazón y aparecerá aquí.", "Enregistrez un film ou une série avec le bouton cœur et il vous attendra ici.", "Speichere einen Film oder eine Serie mit der Herz-Schaltfläche, und er wartet hier auf dich.", "किसी फ़िल्म या सीरीज़ को दिल के बटन से सहेजें, वह यहाँ मिलेगी।", "ഹൃദയ ബട്ടൺ ഉപയോഗിച്ച് ഒരു സിനിമയോ സീരീസോ സംരക്ഷിക്കുക; അത് ഇവിടെ കാണാം."],
+    "Explore titles": ["Explorar títulos", "Explorer les titres", "Titel entdecken", "शीर्षक देखें", "ശീർഷകങ്ങൾ കണ്ടെത്തുക"],
+    "No viewing history": ["Sin historial de visualización", "Aucun historique de visionnage", "Kein Sehverlauf", "कोई देखने का इतिहास नहीं", "കാഴ്ചാ ചരിത്രമില്ല"],
+    "Your recent viewing activity will appear here when playback history is available.": ["Tu actividad de visualización reciente aparecerá aquí cuando haya historial de reproducción.", "Votre activité de visionnage récente apparaîtra ici lorsque l'historique de lecture sera disponible.", "Deine letzten Sehaktivitäten erscheinen hier, sobald der Wiedergabeverlauf verfügbar ist.", "जब प्लेबैक इतिहास उपलब्ध होगा, आपकी हाल की देखने की गतिविधि यहाँ दिखाई देगी।", "പ്ലേബാക്ക് ചരിത്രം ലഭ്യമാകുമ്പോൾ നിങ്ങളുടെ സമീപകാല കാഴ്ചാ പ്രവർത്തനം ഇവിടെ വരും."],
+    "Viewed {date}": ["Visto el {date}", "Vu le {date}", "Angesehen am {date}", "{date} को देखा गया", "{date}-ന് കണ്ടത്"],
+    "Viewing history could not be cleared.": ["No se pudo borrar el historial de visualización.", "L'historique de visionnage n'a pas pu être effacé.", "Der Sehverlauf konnte nicht gelöscht werden.", "देखने का इतिहास साफ़ नहीं किया जा सका।", "കാഴ്ചാ ചരിത്രം മായ്ക്കാനായില്ല."],
+    "Viewing history cleared.": ["Historial de visualización borrado.", "Historique de visionnage effacé.", "Sehverlauf gelöscht.", "देखने का इतिहास साफ़ कर दिया गया।", "കാഴ്ചാ ചരിത്രം മായ്ച്ചു."],
+    "Viewing history cleared for this tab only; browser storage is unavailable.": ["Historial de visualización borrado solo en esta pestaña; el almacenamiento del navegador no está disponible.", "Historique de visionnage effacé pour cet onglet uniquement ; le stockage du navigateur est indisponible.", "Sehverlauf nur für diesen Tab gelöscht; Browserspeicher ist nicht verfügbar.", "देखने का इतिहास केवल इस टैब के लिए साफ़ किया गया; ब्राउज़र संग्रहण उपलब्ध नहीं है।", "കാഴ്ചാ ചരിത്രം ഈ ടാബിൽ മാത്രം മായ്ച്ചു; ബ്രൗസർ സ്റ്റോറേജ് ലഭ്യമല്ല."],
+    "The featured title is still loading.": ["El título destacado aún se está cargando.", "Le titre à la une est encore en cours de chargement.", "Der empfohlene Titel wird noch geladen.", "फ़ीचर्ड शीर्षक अभी लोड हो रहा है।", "ഫീച്ചർ ചെയ്ത ശീർഷകം ഇപ്പോഴും ലോഡ് ചെയ്യുന്നു."],
     "Featured movie controls": ["Controles de la película destacada", "Commandes du film à la une", "Steuerung des empfohlenen Films", "फ़ीचर्ड फ़िल्म नियंत्रण", "ഫീച്ചർ ചെയ്ത സിനിമാ നിയന്ത്രണങ്ങൾ"],
     "Previous featured movie": ["Película destacada anterior", "Film à la une précédent", "Vorheriger empfohlener Film", "पिछली फ़ीचर्ड फ़िल्म", "മുമ്പത്തെ ഫീച്ചർ സിനിമ"],
     "Choose featured movie": ["Elegir película destacada", "Choisir le film à la une", "Empfohlenen Film auswählen", "फ़ीचर्ड फ़िल्म चुनें", "ഫീച്ചർ സിനിമ തിരഞ്ഞെടുക്കുക"],
@@ -103,6 +127,23 @@ const MESSAGES = {
     "TV shows": ["Series de TV", "Séries TV", "TV-Serien", "टीवी शो", "ടിവി ഷോകൾ"],
     "Choose genre": ["Elegir género", "Choisir un genre", "Genre wählen", "शैली चुनें", "വിഭാഗം തിരഞ്ഞെടുക്കുക"],
     "All genres": ["Todos los géneros", "Tous les genres", "Alle Genres", "सभी शैलियाँ", "എല്ലാ വിഭാഗങ്ങളും"],
+    "Discover": ["Descubrir", "Découvrir", "Entdecken", "खोजें", "കണ്ടെത്തുക"],
+    "Sort through movies and series": ["Explora películas y series", "Parcourez films et séries", "Filme und Serien durchstöbern", "फ़िल्में और सीरीज़ ब्राउज़ करें", "സിനിമകളും സീരീസുകളും പരിശോധിക്കുക"],
+    "Choose language": ["Elegir idioma", "Choisir la langue", "Sprache wählen", "भाषा चुनें", "ഭാഷ തിരഞ്ഞെടുക്കുക"],
+    "All languages": ["Todos los idiomas", "Toutes les langues", "Alle Sprachen", "सभी भाषाएँ", "എല്ലാ ഭാഷകളും"],
+    "English": ["Inglés", "Anglais", "Englisch", "अंग्रेज़ी", "ഇംഗ്ലീഷ്"],
+    "Spanish": ["Español", "Espagnol", "Spanisch", "स्पेनिश", "സ്പാനിഷ്"],
+    "French": ["Francés", "Français", "Französisch", "फ़्रेंच", "ഫ്രഞ്ച്"],
+    "German": ["Alemán", "Allemand", "Deutsch", "जर्मन", "ജർമ്മൻ"],
+    "Hindi": ["Hindi", "Hindi", "Hindi", "हिन्दी", "ഹിന്ദി"],
+    "Malayalam": ["Malayalam", "Malayalam", "Malayalam", "मलयालम", "മലയാളം"],
+    "Japanese": ["Japonés", "Japonais", "Japanisch", "जापानी", "ജാപ്പനീസ്"],
+    "Korean": ["Coreano", "Coréen", "Koreanisch", "कोरियाई", "കൊറിയൻ"],
+    "Chinese": ["Chino", "Chinois", "Chinesisch", "चीनी", "ചൈനീസ്"],
+    "Italian": ["Italiano", "Italien", "Italienisch", "इतालवी", "ഇറ്റാലിയൻ"],
+    "Portuguese": ["Portugués", "Portugais", "Portugiesisch", "पुर्तगाली", "പോർച്ചുഗീസ്"],
+    "Arabic": ["Árabe", "Arabe", "Arabisch", "अरबी", "അറബിക്"],
+    "Try another language or genre, or switch your filters to discover something new.": ["Prueba otro idioma o género, o cambia los filtros para descubrir algo nuevo.", "Essayez une autre langue ou un autre genre, ou modifiez vos filtres pour découvrir autre chose.", "Probiere eine andere Sprache oder ein anderes Genre oder ändere die Filter, um Neues zu entdecken.", "कोई दूसरी भाषा या शैली आज़माएँ, या कुछ नया खोजने के लिए फ़िल्टर बदलें।", "മറ്റൊരു ഭാഷയോ വിഭാഗമോ ശ്രമിക്കുക, അല്ലെങ്കിൽ പുതിയത് കണ്ടെത്താൻ ഫിൽട്ടറുകൾ മാറ്റുക."],
     "Action": ["Acción", "Action", "Action", "एक्शन", "ആക്ഷൻ"],
     "Adventure": ["Aventura", "Aventure", "Abenteuer", "एडवेंचर", "സാഹസികം"],
     "Animation": ["Animación", "Animation", "Animation", "एनिमेशन", "ആനിമേഷൻ"],
@@ -280,10 +321,16 @@ function collectBindings() {
         });
     }
 
-    const attributeNames = ["aria-label", "title", "placeholder", "data-demo-message"];
+    const attributeNames = [
+        "aria-label",
+        "title",
+        "placeholder",
+        "data-demo-message",
+        "data-label"
+    ];
 
     document.querySelectorAll(
-        "[aria-label], [title], [placeholder], [data-demo-message]"
+        "[aria-label], [title], [placeholder], [data-demo-message], [data-label]"
     ).forEach(element => {
         attributeNames.forEach(name => {
             const source = element.getAttribute(name);

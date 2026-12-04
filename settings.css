@@ -644,21 +644,6 @@
 .sp-scope .sp-form-note .material-symbols-rounded { font-size: 17px; }
 .sp-scope .sp-action-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 
-.sp-scope .sp-feedback {
-  position: sticky;
-  bottom: 16px;
-  z-index: 2;
-  width: fit-content;
-  max-width: 100%;
-  margin: 20px auto 0;
-  padding: 12px 16px;
-  border: 1px solid var(--line-frost);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  box-shadow: 0 10px 35px rgba(var(--shadow-rgb), .25);
-  font-size: 13px;
-}
 .sp-scope .sp-sr-only {
   position: absolute;
   width: 1px;

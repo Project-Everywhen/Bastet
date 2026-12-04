@@ -1,4 +1,4 @@
-# Bastet — Phase 0.6.7
+# Bastet — Phase 0.7
 
 This version keeps the project in plain HTML, CSS and JavaScript modules. It loads featured movie/TV details, transparent title logos, backdrops, Continue Watching cards, and trending posters from TMDB.
 
@@ -12,11 +12,13 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 
 ## Settings preferences
 
-Settings are handled by `settings.js`, which `index.html` loads before `app.js` so saved preferences apply before the first render. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are stored in `localStorage` under `bastet.preferences.v1`. They are local to the browser and are not synced to an account. Selecting a preset theme previews it immediately; **Save changes** persists it. Leaving Settings without saving restores the last saved accent, so an abandoned preview is not carried to other pages. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored.
+Settings are handled by `settings.js`, which `index.html` loads before `app.js` so saved preferences apply before the first render. Preference reads and writes are centralized in `storage.js` and use the shared `bastet.preferences.v1` storage contract. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are local to the browser and are not synced to an account. Selecting a preset theme previews it immediately; **Save changes** persists it. Leaving Settings without saving restores the last saved accent, so an abandoned preview is not carried to other pages. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored. Preference changes made in another tab are applied locally through the shared storage change event.
 
 **Display language** applies on **Save changes** and is restored on reload. `i18n.js` translates the static markup, placeholders and accessible labels, while `app.js` and `settings.js` translate runtime messages through `t()`. English, Spanish, French, German, Hindi and Malayalam are supported. This setting localizes Bastet's interface only; TMDB titles, synopses and other content metadata still follow `TMDB_LANGUAGE` in `config.js`.
 
 The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
+
+The Library reads the watchlist and viewing history through `storage.js`. Titles can be added or removed from the featured title and poster cards. History can be displayed and cleared, but it is not populated until playback is integrated.
 
 ## Choosing the featured movies
 
@@ -28,6 +30,8 @@ export const FEATURED_MOVIES = [
   { id: 1339713, mediaType: "movie", query: "Obsession", year: 2025 }
 ];
 ```
+
+Featured artwork crossfades over 550ms while the old and new hero copy move subtly in opposite directions. Incoming artwork matches the current scroll-parallax scale and offset so it does not pop when the transition ends. The incoming title, metadata, description, and actions enter with a short stagger. The hero scrim stays anchored to the banner while its artwork shifts with page scroll, preserving the bottom fade. Pointer/touch drags move the copy and shift artwork only within its existing parallax overscan, preventing blank edges without zooming; carousel dots stay anchored. Reduced-motion preferences disable slide and snap animations.
 
 The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback progress yet; it will later come from Bastet's API/database.
 

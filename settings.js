@@ -5,8 +5,12 @@ import { setLanguage, t } from "./i18n.js";
 // This module owns the Settings form, the accent theme picker and the
 // prototype-only feedback messages used by the Profile placeholders.
 
-const STORAGE_KEY = "bastet.preferences.v1";
-const STORAGE_VERSION = 1;
+import {
+    getPreferences,
+    setPreferences,
+    STORAGE_CHANGE_EVENT
+} from "./storage.js";
+
 const DEFAULT_THEME = "white";
 const DEFAULT_CUSTOM_THEME = "#ff4d8d";
 const THEME_VALUES = [
@@ -53,10 +57,9 @@ const DEFAULT_RECENT_THEMES = [
     "#ffffff"
 ];
 const MAX_RECENT_THEMES = DEFAULT_RECENT_THEMES.length;
+const TOAST_EVENT = "bastet:toast";
 
 const settingsForm = document.querySelector("#sp-settings-form");
-const settingsFeedback = document.querySelector("#sp-feedback");
-const profileFeedback = document.querySelector("#sp-profile-feedback");
 const customThemeInput = settingsForm?.elements.customTheme || null;
 const customThemeChoice = settingsForm?.querySelector('.sp-theme-choice[data-swatch="custom"]') || null;
 const themeDialog = document.querySelector("#sp-theme-dialog");
@@ -189,41 +192,12 @@ function sanitizePreferences(candidate) {
 }
 
 function readStoredPreferences() {
-    try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-
-        if (!raw) {
-            return null;
-        }
-
-        const parsed = JSON.parse(raw);
-
-        if (!parsed || parsed.version !== STORAGE_VERSION) {
-            return null;
-        }
-
-        return sanitizePreferences(parsed.preferences);
-    } catch (error) {
-        console.warn("Bastet preferences could not be read:", error);
-        return null;
-    }
+    return sanitizePreferences(getPreferences());
 }
 
 function storePreferences(preferences) {
-    try {
-        window.localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-                version: STORAGE_VERSION,
-                preferences
-            })
-        );
-
-        return true;
-    } catch (error) {
-        console.error("Bastet preferences could not be saved:", error);
-        return false;
-    }
+    const result = setPreferences(preferences);
+    return result.ok && result.persisted;
 }
 
 function applyPreferencesToForm(preferences) {
@@ -419,11 +393,16 @@ function applyCustomTheme(color) {
     const normalized = normalizeThemeColor(color) || DEFAULT_CUSTOM_THEME;
     const accent = ensureAccentVisibility(normalized);
     const { ink, hover } = deriveAccentTokens(accent);
+    const { s: saturation } = hexToHsb(accent);
     const root = document.documentElement;
 
     root.style.setProperty("--custom-accent", accent);
     root.style.setProperty("--custom-accent-ink", ink);
     root.style.setProperty("--custom-accent-hover", hover);
+    root.style.setProperty(
+        "--custom-active-icon-accent",
+        saturation > 0 ? accent : "var(--text-nav)"
+    );
 
     if (customThemeInput && customThemeInput.value !== accent) {
         customThemeInput.value = accent;
@@ -711,26 +690,20 @@ function saveThemeFromDialog() {
 
     applyTheme("custom");
     addRecentThemeColor(accent);
-    clearFeedback(settingsFeedback);
+    clearAnnouncement();
     closeThemeDialog();
 }
 
-function announce(feedbackElement, message) {
-    if (!feedbackElement) {
-        return;
-    }
-
-    feedbackElement.textContent = message;
-    feedbackElement.hidden = false;
+function announce(message) {
+    window.dispatchEvent(new CustomEvent(TOAST_EVENT, {
+        detail: { message }
+    }));
 }
 
-function clearFeedback(feedbackElement) {
-    if (!feedbackElement) {
-        return;
-    }
-
-    feedbackElement.textContent = "";
-    feedbackElement.hidden = true;
+function clearAnnouncement() {
+    window.dispatchEvent(new CustomEvent(TOAST_EVENT, {
+        detail: { clear: true }
+    }));
 }
 
 function savePreferences() {
@@ -742,7 +715,6 @@ function savePreferences() {
 
     if (!storePreferences(preferences)) {
         announce(
-            settingsFeedback,
             t("Preferences could not be saved in this browser. Check that local storage is available.")
         );
         return;
@@ -756,7 +728,7 @@ function savePreferences() {
     setLanguage(preferences.language);
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
-    announce(settingsFeedback, t("Preferences saved on this device."));
+    announce(t("Preferences saved on this device."));
 }
 
 function resetPreferences() {
@@ -767,10 +739,7 @@ function resetPreferences() {
     applyPreferencesToForm(defaultPreferences);
     applyCustomTheme(defaultPreferences.customTheme);
     applyTheme(defaultPreferences.theme);
-    announce(
-        settingsFeedback,
-        t("Defaults restored. Select Save changes to keep them.")
-    );
+    announce(t("Defaults restored. Select Save changes to keep them."));
 }
 
 if (settingsForm) {
@@ -785,8 +754,8 @@ if (settingsForm) {
     });
 
     settingsForm.addEventListener("change", event => {
-        // A stale "saved" message would misrepresent the edited form.
-        clearFeedback(settingsFeedback);
+        // Clear saved feedback as soon as the user edits the form again.
+        clearAnnouncement();
 
         if (!event.target.matches('input[name="theme"]')) {
             return;
@@ -879,10 +848,9 @@ window.addEventListener("hashchange", handleThemeRouteChange);
 // Swatches and the preview note are built at runtime, so they are outside
 // the static text bindings and need a fresh render after a language change.
 document.addEventListener("bastet:languagechange", () => {
-    // Feedback is plain runtime text, so clear stale copy instead of
+    // Toasts are plain runtime text, so clear stale copy instead of
     // leaving the previous language visible after the switch.
-    clearFeedback(settingsFeedback);
-    clearFeedback(profileFeedback);
+    clearAnnouncement();
     renderRecentThemeColors();
 
     if (themePreviewNote && !themePreviewNote.hidden) {
@@ -893,11 +861,7 @@ document.addEventListener("bastet:languagechange", () => {
 // Profile placeholders honestly report that they are prototype-only.
 document.querySelectorAll("[data-demo-message]").forEach(button => {
     button.addEventListener("click", () => {
-        const feedback = button.closest("#profile")
-            ? profileFeedback
-            : settingsFeedback;
-
-        announce(feedback, button.dataset.demoMessage);
+        announce(button.dataset.demoMessage);
     });
 });
 
@@ -917,3 +881,26 @@ if (initialPreferences) {
     applyCustomTheme(initialPreferences.customTheme);
     applyTheme(initialPreferences.theme);
 }
+
+window.addEventListener(STORAGE_CHANGE_EVENT, event => {
+    if (event.detail?.collection !== "preferences" || event.detail.source !== "storage") {
+        return;
+    }
+
+    const preferences = sanitizePreferences(event.detail.items) || defaultPreferences;
+
+    if (!preferences) {
+        return;
+    }
+
+    savedThemePreferences = {
+        theme: preferences.theme,
+        customTheme: preferences.customTheme
+    };
+
+    setLanguage(preferences.language);
+    applyPreferencesToForm(preferences);
+    applyCustomTheme(preferences.customTheme);
+    applyTheme(preferences.theme);
+    clearAnnouncement();
+});
