@@ -16,6 +16,8 @@ Settings are handled by `settings.js`, which `index.html` loads after `app.js`. 
 
 The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills, the logo mask and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
 
+The standalone authentication dialog is available at `authentication.html`, with Sign in and Sign up modes. It is a UI prototype only: no authentication service is connected, and entered credentials are neither sent nor saved.
+
 The Library reads the watchlist and viewing history through `storage.js`. Titles can be added to or removed from the watchlist from the featured title or a title's details page. History can be displayed and cleared, but it is not populated until playback is integrated.
 
 ## Choosing the featured movies
