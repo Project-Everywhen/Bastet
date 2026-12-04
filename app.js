@@ -52,6 +52,7 @@ const hoverPreviewMedia = window.matchMedia(
     "(hover: hover) and (pointer: fine) and (min-width: 641px)"
 );
 const HOVER_PREVIEW_DELAY = 3000;
+const movieHoverPreviewLogoCache = new Map();
 
 function backdropSize() {
     return mobileMedia.matches ? MOBILE_BACKDROP_SIZE : BACKDROP_SIZE;
@@ -215,6 +216,71 @@ function toStoredMedia(media) {
     };
 }
 
+function selectMovieHoverPreviewLogo(logos) {
+    const candidates = Array.isArray(logos)
+        ? logos.filter(logo =>
+            logo &&
+            typeof logo.file_path === "string" &&
+            logo.file_path.startsWith("/")
+        )
+        : [];
+    const languageRank = language => {
+        if (language === getLanguage()) {
+            return 0;
+        }
+        if (language === "en") {
+            return 1;
+        }
+        return language === null ? 2 : 3;
+    };
+
+    return candidates.sort((left, right) => {
+        const rankDifference =
+            languageRank(left.iso_639_1) - languageRank(right.iso_639_1);
+        if (rankDifference) {
+            return rankDifference;
+        }
+
+        const ratingDifference = (right.vote_average || 0) -
+            (left.vote_average || 0);
+        return ratingDifference ||
+            (right.vote_count || 0) - (left.vote_count || 0);
+    })[0] || null;
+}
+
+function getMovieHoverPreviewLogo(media) {
+    const mediaType = media.mediaType || media.media_type || media.type;
+    const id = Number(media.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0 ||
+        !["movie", "tv"].includes(mediaType)) {
+        return Promise.resolve("");
+    }
+
+    const cacheKey = `${mediaType}:${id}`;
+    if (movieHoverPreviewLogoCache.has(cacheKey)) {
+        return movieHoverPreviewLogoCache.get(cacheKey);
+    }
+
+    const request = tmdb(`/${mediaType}/${id}`, {
+        language: TMDB_LANGUAGE,
+        append_to_response: "images",
+        include_image_language: [...new Set([getLanguage(), "en", "null"])].join(",")
+    }).then(details =>
+        selectMovieHoverPreviewLogo(details?.images?.logos)?.file_path || ""
+    ).catch(error => {
+        movieHoverPreviewLogoCache.delete(cacheKey);
+        console.error(
+            `Could not load title logo for ${mediaType} ${id}:`,
+            error
+        );
+        return "";
+    });
+
+    movieHoverPreviewLogoCache.set(cacheKey, request);
+    return request;
+}
+
 function cancelPendingMovieHoverPreview(card = null) {
     if (card && pendingMovieHoverPreviewCard !== card) {
         return;
@@ -278,9 +344,15 @@ function positionMovieHoverPreview() {
     const margin = 12;
     const centeredLeft = cardRect.left + (cardRect.width - previewRect.width) / 2;
     const centeredTop = cardRect.top + (cardRect.height - previewRect.height) / 2;
+    const sidebarRight =
+        document.querySelector(".sidebar")?.getBoundingClientRect().right || 0;
+    const minLeft = Math.max(margin, sidebarRight + margin);
     const left = Math.max(
-        margin,
-        Math.min(window.innerWidth - previewRect.width - margin, centeredLeft)
+        minLeft,
+        Math.min(
+            window.innerWidth - previewRect.width - margin,
+            centeredLeft
+        )
     );
     const top = Math.max(
         margin,
@@ -325,7 +397,6 @@ function ensureMovieHoverPreview() {
     movieHoverPreview.hidden = true;
     movieHoverPreview.tabIndex = -1;
     movieHoverPreview.setAttribute("role", "region");
-    movieHoverPreview.setAttribute("aria-labelledby", "movie-hover-preview-title");
 
     movieHoverPreview.addEventListener("pointerenter", () => {
         movieHoverPreviewPointerInside = true;
@@ -410,11 +481,12 @@ function showMovieHoverPreview(card, media, detailsUrl, state) {
         artwork.append(image);
     }
 
-    const titleHeading = document.createElement("h2");
-    titleHeading.className = "movie-hover-preview__title";
-    titleHeading.id = "movie-hover-preview-title";
-    titleHeading.textContent = title;
-    artwork.append(titleHeading);
+    const titleLogo = document.createElement("img");
+    titleLogo.className = "movie-hover-preview__title-logo";
+    titleLogo.alt = "";
+    titleLogo.decoding = "async";
+    titleLogo.hidden = true;
+    artwork.append(titleLogo);
 
     const content = document.createElement("div");
     content.className = "movie-hover-preview__content";
@@ -489,9 +561,11 @@ function showMovieHoverPreview(card, media, detailsUrl, state) {
     content.append(actions);
     preview.append(artwork, content);
 
+    const previewData = { media, detailsUrl };
     movieHoverPreviewTarget = card;
     movieHoverPreviewTargetState = state;
-    movieHoverPreviewData = { media, detailsUrl };
+    movieHoverPreviewData = previewData;
+    preview.setAttribute("aria-label", title);
     movieHoverPreviewPointerInside = false;
     movieHoverPreviewFocusInside = false;
     setMovieHoverPreviewExpanded(card, true);
@@ -501,6 +575,29 @@ function showMovieHoverPreview(card, media, detailsUrl, state) {
     preview.classList.remove("is-visible");
     positionMovieHoverPreview();
     requestAnimationFrame(() => preview.classList.add("is-visible"));
+
+    getMovieHoverPreviewLogo(media).then(logoPath => {
+        if (!logoPath || movieHoverPreviewData !== previewData) {
+            return;
+        }
+
+        titleLogo.onload = () => {
+            if (movieHoverPreviewData !== previewData) {
+                return;
+            }
+
+            titleLogo.hidden = false;
+        };
+        titleLogo.onerror = () => {
+            if (movieHoverPreviewData !== previewData) {
+                return;
+            }
+
+            console.warn(`Could not load title logo for "${title}".`);
+            titleLogo.hidden = true;
+        };
+        titleLogo.src = imageUrl(logoPath, "w500");
+    });
 
     if (state.focus && !state.pointer) {
         preview.focus({ preventScroll: true });

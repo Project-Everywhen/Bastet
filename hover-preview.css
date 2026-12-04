@@ -51,17 +51,16 @@
     object-fit: cover;
 }
 
-.movie-hover-preview__title {
-    position: relative;
+.movie-hover-preview__title-logo {
+    position: absolute;
     z-index: 1;
-    margin: 0;
-    padding: 0 18px 15px;
-    color: var(--text-display);
-    font-size: clamp(22px, 5vw, 32px);
-    font-weight: 720;
-    line-height: 1.08;
-    letter-spacing: -0.035em;
-    text-shadow: 0 2px 14px var(--shadow-text);
+    bottom: 14px;
+    left: 18px;
+    max-width: 70%;
+    max-height: 56px;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 2px 10px var(--shadow-text));
 }
 
 .movie-hover-preview__content {
