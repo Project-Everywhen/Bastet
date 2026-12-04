@@ -215,7 +215,7 @@ function syncFeaturedWatchlistControl() {
         );
 
         if (label) {
-            label.textContent = saved ? "In Watchlist" : "Watchlist";
+            label.textContent = t(saved ? "In Watchlist" : "Watchlist");
         }
     }
 }

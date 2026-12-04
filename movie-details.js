@@ -42,7 +42,6 @@ const elements = {
     genres: document.querySelector("#md-genres"),
     overview: document.querySelector("#md-overview"),
     watchlist: document.querySelector("#md-watchlist"),
-    watchlistIcon: document.querySelector("#md-watchlist-icon"),
     watchlistLabel: document.querySelector("#md-watchlist-label"),
     watchlistStatus: document.querySelector("#md-watchlist-status"),
     productionSection: document.querySelector("#md-production-section"),
@@ -265,7 +264,6 @@ function setWatchlistState() {
     );
 
     elements.watchlist.setAttribute("aria-pressed", String(saved));
-    elements.watchlistIcon.textContent = saved ? "bookmark_added" : "bookmark_add";
     elements.watchlistLabel.textContent = saved ? t("In Watchlist") : t("Watchlist");
     elements.watchlist.setAttribute(
         "aria-label",
