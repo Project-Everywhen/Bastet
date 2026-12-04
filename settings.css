@@ -634,7 +634,7 @@
 .sp-scope .sp-form-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 18px;
   margin-top: 20px;
   padding: 18px 0 0;
@@ -642,8 +642,6 @@
 }
 .sp-scope .sp-form-note { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-muted); font-size: 12px; }
 .sp-scope .sp-form-note .material-symbols-rounded { font-size: 17px; }
-.sp-scope .sp-action-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-
 .sp-scope .sp-sr-only {
   position: absolute;
   width: 1px;
@@ -710,8 +708,6 @@
   .sp-scope .sp-field-grid { grid-template-columns: 1fr; gap: 14px; }
   .sp-scope .sp-preference-row { gap: 14px; }
   .sp-scope .sp-form-actions { align-items: stretch; flex-direction: column; }
-  .sp-scope .sp-action-buttons { display: grid; grid-template-columns: 1fr 1.5fr; }
-  .sp-scope .sp-action-buttons .sp-button { padding-inline: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
