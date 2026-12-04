@@ -1404,6 +1404,7 @@
 }
 
 .md-person-art {
+    position: relative;
     grid-area: art;
     aspect-ratio: 2 / 3;
     overflow: hidden;
