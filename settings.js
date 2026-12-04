@@ -8,6 +8,7 @@ import {
     setPreferences,
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
+import { setLanguage, t } from "./localization.js";
 
 const DEFAULT_THEME = "white";
 const DEFAULT_CUSTOM_THEME = "#ff4d8d";
@@ -463,7 +464,9 @@ function updatePreview(color) {
     if (themePreviewNote) {
         themePreviewNote.hidden = !adjusted;
         themePreviewNote.textContent = adjusted
-            ? `Lightened to ${accent.toUpperCase()} so it stays readable on dark surfaces.`
+            ? t("Lightened to {color} so it stays readable on dark surfaces.", {
+                color: accent.toUpperCase()
+            })
             : "";
     }
 }
@@ -669,14 +672,15 @@ function savePreferences() {
 
     if (!storePreferences(preferences)) {
         announce(
-            "Preferences could not be saved in this browser. Check that local storage is available."
+            t("Preferences could not be saved in this browser. Check that local storage is available.")
         );
         return;
     }
 
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
-    announce("Preferences saved on this device.");
+    setLanguage(preferences.language);
+    announce(t("Preferences saved on this device."));
 }
 
 function resetPreferences() {
@@ -687,7 +691,8 @@ function resetPreferences() {
     applyPreferencesToForm(defaultPreferences);
     applyCustomTheme(defaultPreferences.customTheme);
     applyTheme(defaultPreferences.theme);
-    announce("Defaults restored. Select Save changes to keep them.");
+    setLanguage(defaultPreferences.language);
+    announce(t("Defaults restored. Select Save changes to keep them."));
 }
 
 if (settingsForm) {
@@ -809,6 +814,7 @@ if (initialPreferences) {
     applyPreferencesToForm(initialPreferences);
     applyCustomTheme(initialPreferences.customTheme);
     applyTheme(initialPreferences.theme);
+    setLanguage(initialPreferences.language);
 }
 
 window.addEventListener(STORAGE_CHANGE_EVENT, event => {
@@ -825,5 +831,6 @@ window.addEventListener(STORAGE_CHANGE_EVENT, event => {
     applyPreferencesToForm(preferences);
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
+    setLanguage(preferences.language);
     clearAnnouncement();
 });
