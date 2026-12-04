@@ -404,7 +404,7 @@
 .md-attribution { padding-top: 16px; border-top: 1px solid var(--line-frost); color: var(--text-muted); font-size: 11px; }
 .md-attribution a { text-decoration: underline; text-underline-offset: 3px; }
 
-.md-recommendations { display: flex; gap: 14px; overflow-x: auto; padding: 2px 8px 12px 2px; overscroll-behavior-x: contain; scroll-behavior: smooth; scrollbar-width: none; }
+.md-recommendations { display: flex; gap: 14px; overflow-x: auto; margin: -6px 0 0 -6px; padding: 8px 8px 12px; overscroll-behavior-x: contain; scroll-behavior: smooth; scrollbar-width: none; }
 .md-production.is-dragging,
 .md-cast.is-dragging,
 .md-trailers.is-dragging,
