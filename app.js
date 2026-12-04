@@ -152,7 +152,7 @@ async function loadFeaturedMovie(index) {
         overview: movie.overview
     };
 
-    syncWatchlistControls();
+    syncFeaturedWatchlistControl();
     renderFeaturedMovie(movie, featuredConfig);
     warmFeaturedNeighbors(index);
 }
@@ -193,87 +193,10 @@ function toStoredMedia(media) {
     };
 }
 
-function createWatchlistButton(media) {
-    const storedMedia = toStoredMedia(media);
-
-    if (!storedMedia.id || !["movie", "tv"].includes(storedMedia.mediaType)) {
-        return null;
-    }
-
-    const button = document.createElement("button");
-    const icon = document.createElement("span");
-
-    button.type = "button";
-    button.className = "media-save-button";
-    button.dataset.watchlistKey = `${storedMedia.mediaType}:${storedMedia.id}`;
-    button.dataset.title = storedMedia.title || "title";
-    const saved = isInWatchlist(storedMedia);
-    button.setAttribute("aria-pressed", String(saved));
-
-    icon.className = "material-symbols-rounded";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = "favorite";
-    button.append(icon);
-    updateWatchlistButton(button, saved, storedMedia.title);
-
-    button.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const fromLibrary = Boolean(event.currentTarget.closest("#library-grid"));
-        const wasSaved = isInWatchlist(storedMedia);
-        const result = wasSaved
-            ? removeFromWatchlist(storedMedia)
-            : addToWatchlist(storedMedia);
-
-        if (!result.ok) {
-            announceLibraryStatus(t("This title could not be updated in your watchlist."));
-            return;
-        }
-
-        announceLibraryStatus(result.persisted
-            ? t(wasSaved
-                ? "{title} removed from your watchlist."
-                : "{title} added to your watchlist.", { title: storedMedia.title })
-            : t("{title} is updated for this tab only; browser storage is unavailable.", {
-                title: storedMedia.title
-            }));
-        syncWatchlistControls();
-
-        if (wasSaved && fromLibrary) {
-            const nextControl = document.querySelector(
-                "#library-grid .media-save-button, [data-library-collection='watchlist']"
-            );
-            nextControl?.focus();
-        }
-    });
-
-    return button;
-}
-
-function updateWatchlistButton(button, saved, title) {
-    button.setAttribute("aria-pressed", String(saved));
-    button.setAttribute(
-        "aria-label",
-        t(saved ? "Remove from watchlist: {title}" : "Add to watchlist: {title}", {
-            title: title || t("title")
-        })
-    );
-    button.title = t(saved ? "Remove from watchlist" : "Add to watchlist");
-}
-
-function syncWatchlistControls() {
+function syncFeaturedWatchlistControl() {
     const savedKeys = new Set(
         getWatchlist().map(item => `${item.mediaType}:${item.id}`)
     );
-
-    document.querySelectorAll(".media-save-button").forEach(button => {
-        updateWatchlistButton(
-            button,
-            savedKeys.has(button.dataset.watchlistKey),
-            button.dataset.title
-        );
-    });
 
     const heroButton = document.querySelector("#hero-watchlist-button");
 
@@ -541,7 +464,7 @@ function bindLibraryControls() {
             : t("{title} is updated for this tab only; browser storage is unavailable.", {
                 title: currentFeaturedRef.title
             }));
-        syncWatchlistControls();
+        syncFeaturedWatchlistControl();
     });
 
     window.addEventListener(STORAGE_CHANGE_EVENT, event => {
@@ -552,7 +475,7 @@ function bindLibraryControls() {
         }
 
         if (collection === "watchlist") {
-            syncWatchlistControls();
+            syncFeaturedWatchlistControl();
         }
 
         const watchlist = getWatchlist();
@@ -566,7 +489,7 @@ function bindLibraryControls() {
     });
 
     renderLibrary();
-    syncWatchlistControls();
+    syncFeaturedWatchlistControl();
 }
 
 function createMediaCard(media, options = {}) {
@@ -779,12 +702,6 @@ function createMediaCard(media, options = {}) {
     );
 
     details.append(heading, metadata);
-    const watchlistButton = createWatchlistButton(media);
-
-    if (watchlistButton) {
-        artwork.append(watchlistButton);
-    }
-
     card.append(artwork, details);
 
     return card;
