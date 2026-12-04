@@ -214,7 +214,7 @@
   max-width: 100%;
   max-height: clamp(60px, 14vh, 120px);
   height: auto;
-  margin-bottom: 16px;
+  margin: 0 0 12px 0;
   object-fit: contain;
   object-position: left center;
 }
@@ -492,7 +492,7 @@
   .md-title-logo {
     width: min(230px, 68%);
     max-height: clamp(54px, 10svh, 78px);
-    margin: 0 auto 8px;
+    margin: 0 auto 12px;
     object-position: center;
   }
   .md-meta { display: contents; }
