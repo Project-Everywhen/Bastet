@@ -1019,16 +1019,10 @@ function renderFeaturedMovie(movie, featuredConfig) {
     logo.alt = "";
     logo.onerror = null;
 
-    const backdrop = movie.backdrop_path;
-
-    if (backdrop) {
-        hero.style.setProperty(
-            "--hero-backdrop",
-            `url("${imageUrl(backdrop, backdropSize())}")`
-        );
-    } else {
-        hero.style.removeProperty("--hero-backdrop");
-    }
+    const backdrop = movie.backdrop_path
+        ? `url("${imageUrl(movie.backdrop_path, backdropSize())}")`
+        : "none";
+    hero.style.setProperty("--hero-backdrop", backdrop);
 
     // Prefer an English logo, then a language-neutral logo, then any logo.
     const logos = movie.images?.logos || [];
@@ -1111,15 +1105,6 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     document.querySelector("#featured-synopsis").textContent =
         movie.overview || "No synopsis is available.";
-
-    const heroCopy = document.querySelector(".hero-copy");
-
-    heroCopy.classList.remove("hero-content-enter");
-
-    // Restart the animation for each newly rendered movie.
-    void heroCopy.offsetWidth;
-
-    heroCopy.classList.add("hero-content-enter");
 }
 
 function updateCarouselDots(activeIndex) {
@@ -1219,6 +1204,85 @@ function createCarouselDots(activeIndex = currentFeaturedIndex) {
     scrollActiveDotIntoView(dotsContainer, activeIndex, "auto");
 }
 
+function waitForHeroTransition(heroElement, pseudoElement) {
+    return new Promise(resolve => {
+        let timeoutId;
+
+        const finish = () => {
+            clearTimeout(timeoutId);
+            heroElement.removeEventListener("transitionend", handleTransitionEnd);
+            resolve();
+        };
+
+        const handleTransitionEnd = event => {
+            if (
+                event.target === heroElement &&
+                event.pseudoElement === pseudoElement &&
+                event.propertyName === "transform"
+            ) {
+                finish();
+            }
+        };
+
+        heroElement.addEventListener("transitionend", handleTransitionEnd);
+        timeoutId = setTimeout(finish, 700);
+    });
+}
+
+function waitForHeroAnimation(element, animationName) {
+    return new Promise(resolve => {
+        let timeoutId;
+
+        const finish = () => {
+            clearTimeout(timeoutId);
+            element.removeEventListener("animationend", handleAnimationEnd);
+            resolve();
+        };
+
+        const handleAnimationEnd = event => {
+            if (event.target === element && event.animationName === animationName) {
+                finish();
+            }
+        };
+
+        element.addEventListener("animationend", handleAnimationEnd);
+        timeoutId = setTimeout(finish, 900);
+    });
+}
+
+function createOutgoingHeroCopy(heroElement) {
+    const currentCopy = heroElement.querySelector(".hero-copy");
+    const copyRect = currentCopy.getBoundingClientRect();
+    const heroRect = heroElement.getBoundingClientRect();
+    const outgoingCopy = currentCopy.cloneNode(true);
+
+    outgoingCopy.classList.add("hero-copy--outgoing");
+    outgoingCopy.setAttribute("aria-hidden", "true");
+    outgoingCopy.setAttribute("inert", "");
+    outgoingCopy.querySelectorAll("[id]").forEach(element => {
+        element.removeAttribute("id");
+    });
+    outgoingCopy.querySelectorAll("button").forEach(button => {
+        button.disabled = true;
+    });
+
+    outgoingCopy.style.position = "absolute";
+    outgoingCopy.style.left = `${copyRect.left - heroRect.left}px`;
+    outgoingCopy.style.top = `${copyRect.top - heroRect.top}px`;
+    outgoingCopy.style.width = `${copyRect.width}px`;
+    outgoingCopy.style.margin = "0";
+    outgoingCopy.style.translate = "0 0";
+    outgoingCopy.style.pointerEvents = "none";
+    outgoingCopy.style.willChange = "translate, opacity";
+    outgoingCopy.style.setProperty(
+        "--hero-drag-opacity",
+        getComputedStyle(currentCopy).opacity
+    );
+
+    heroElement.append(outgoingCopy);
+    return outgoingCopy;
+}
+
 async function showFeaturedMovie(index) {
     if (isFeaturedLoading || FEATURED_MOVIES.length === 0) {
         return false;
@@ -1226,6 +1290,16 @@ async function showFeaturedMovie(index) {
 
     const nextIndex =
         (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
+    if (nextIndex === currentFeaturedIndex) {
+        return true;
+    }
+
+    const heroElement = document.querySelector("#featured-hero");
+    const heroCopy = heroElement.querySelector(".hero-copy");
+    const direction = Math.sign(index - currentFeaturedIndex) || 1;
+    const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
 
     const previousButton = document.querySelector("#hero-prev");
     const nextButton = document.querySelector("#hero-next");
@@ -1250,11 +1324,78 @@ async function showFeaturedMovie(index) {
         status.hidden = true;
     }
 
+    let outgoingCopy = null;
+
     try {
+        const movie = await getFeaturedDetails(nextIndex);
+
+        if (!reduceMotion) {
+            const nextBackdrop = movie.backdrop_path
+                ? `url("${imageUrl(movie.backdrop_path, backdropSize())}")`
+                : "none";
+            const outgoingBackdrop =
+                heroElement.style.getPropertyValue("--hero-backdrop") || "none";
+            const dragOffset = Number.parseFloat(
+                heroElement.style.getPropertyValue("--hero-drag-offset")
+            ) || 0;
+            const backgroundDragOffset = Number.parseFloat(
+                heroElement.style.getPropertyValue(
+                    "--hero-background-drag-offset"
+                )
+            ) || 0;
+            const slideOffset = direction > 0 ? "24px" : "-24px";
+            const slideOutOffset = direction > 0
+                ? `${Math.min(-12, backgroundDragOffset - 12)}px`
+                : `${Math.max(12, backgroundDragOffset + 12)}px`;
+            const copyInOffset = direction > 0 ? "24px" : "-24px";
+            const copyOutOffset = direction > 0
+                ? `${Math.min(-14, dragOffset - 14)}px`
+                : `${Math.max(14, dragOffset + 14)}px`;
+
+            heroElement.style.setProperty(
+                "--hero-backdrop-outgoing",
+                outgoingBackdrop
+            );
+            heroElement.style.setProperty("--hero-backdrop-next", nextBackdrop);
+            heroElement.style.setProperty("--hero-slide-offset", slideOffset);
+            heroElement.style.setProperty("--hero-slide-out-offset", slideOutOffset);
+            heroElement.style.setProperty("--hero-copy-in-offset", copyInOffset);
+            heroElement.style.setProperty("--hero-copy-out-offset", copyOutOffset);
+            outgoingCopy = createOutgoingHeroCopy(heroElement);
+            heroElement.classList.add("is-content-staged");
+        }
+
         await loadFeaturedMovie(nextIndex);
 
         currentFeaturedIndex = nextIndex;
         updateCarouselDots(currentFeaturedIndex);
+
+        if (!reduceMotion) {
+            await new Promise(resolve => requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                    resetHeroDragVisual();
+                    heroElement.classList.add(
+                        "is-transitioning-out",
+                        "is-background-transitioning-in",
+                        "is-content-transitioning-in"
+                    );
+                    heroElement.classList.remove("is-content-staged");
+                    resolve();
+                })
+            ));
+            const outgoingCopyAnimation = outgoingCopy
+                ? waitForHeroAnimation(outgoingCopy, "hero-copy-exit")
+                : Promise.resolve();
+            await Promise.all([
+                waitForHeroTransition(heroElement, "::before"),
+                waitForHeroTransition(heroElement, "::after"),
+                outgoingCopyAnimation,
+                waitForHeroAnimation(
+                    heroCopy.querySelector(".hero-actions"),
+                    "hero-element-enter"
+                )
+            ]);
+        }
 
         return true;
     } catch (error) {
@@ -1267,6 +1408,23 @@ async function showFeaturedMovie(index) {
 
         return false;
     } finally {
+        resetHeroDragVisual();
+        heroElement.classList.remove(
+            "is-transitioning-out",
+            "is-background-transitioning-in",
+            "is-content-transitioning-in",
+            "is-content-staged"
+        );
+        outgoingCopy?.remove();
+        [
+            "--hero-backdrop-outgoing",
+            "--hero-backdrop-next",
+            "--hero-slide-offset",
+            "--hero-slide-out-offset",
+            "--hero-copy-in-offset",
+            "--hero-copy-out-offset"
+        ].forEach(property => heroElement.style.removeProperty(property));
+
         isFeaturedLoading = false;
 
         if (previousButton) {
@@ -1363,48 +1521,42 @@ const HERO_SWIPE_COMMIT = 60;
 const HERO_SWIPE_FLICK = 0.45; // px per ms
 const HERO_SWIPE_RESISTANCE = 0.35;
 
-// Hero info elements: everything in .hero-copy except the action buttons,
-// so buttons stay fixed during swipe drag and fly-out animations.
-function heroInfoElements() {
-    if (!heroCopy) return [];
-    return Array.from(heroCopy.children).filter(
-        el => !el.classList.contains('hero-actions')
-    );
-}
-
 function resetHeroDragVisual() {
-    if (!heroCopy) {
-        return;
-    }
-
-    heroInfoElements().forEach(el => {
-        el.style.transition = "";
-        el.style.transform = "";
-        el.style.opacity = "";
-        el.style.willChange = "";
-    });
+    hero.style.removeProperty("--hero-drag-offset");
+    hero.style.removeProperty("--hero-drag-opacity");
+    hero.style.removeProperty("--hero-background-drag-offset");
+    heroCopy.style.willChange = "";
 }
 
 function paintHeroDrag(dx) {
-    if (!heroCopy) {
-        return;
-    }
-
-    // The entrance animation would override the drag transform.
-    heroCopy.classList.remove("hero-content-enter");
-
     const translatedX = (dx * HERO_SWIPE_RESISTANCE).toFixed(1);
     const fadeOpacity = `${Math.max(0.45, 1 - Math.abs(dx) / 700)}`;
+    const scrollScale = Number.parseFloat(
+        getComputedStyle(hero).getPropertyValue("--hero-scroll-scale")
+    ) || 1;
+    const maxBackgroundOffset = Math.max(
+        0,
+        hero.clientWidth * (scrollScale - 1) / 2
+    );
+    const backgroundOffset = Math.min(
+        maxBackgroundOffset,
+        Math.max(-maxBackgroundOffset, dx * 0.12)
+    );
 
-    heroInfoElements().forEach(el => {
-        el.style.transition = "none";
-        el.style.willChange = "transform, opacity";
-        el.style.transform = `translate3d(${translatedX}px, 0, 0)`;
-        el.style.opacity = fadeOpacity;
-    });
+    hero.style.setProperty("--hero-drag-offset", `${translatedX}px`);
+    hero.style.setProperty("--hero-drag-opacity", fadeOpacity);
+    hero.style.setProperty(
+        "--hero-background-drag-offset",
+        `${backgroundOffset.toFixed(1)}px`
+    );
+    heroCopy.style.willChange = "translate, opacity";
 }
 
 hero.addEventListener("pointerdown", event => {
+    if (isFeaturedLoading) {
+        return;
+    }
+
     if (event.pointerType === "mouse" && event.button !== 0) {
         return;
     }
@@ -1414,6 +1566,7 @@ hero.addEventListener("pointerdown", event => {
     }
 
     clearTimeout(heroSnapTimer);
+    hero.classList.remove("is-drag-snapping");
     resetHeroDragVisual();
 
     // Capture the pointer so move/up/cancel keep reaching the hero
@@ -1494,38 +1647,18 @@ function endHeroSwipe(event) {
     if (commit && !isFeaturedLoading) {
         const direction = dx < 0 ? 1 : -1;
 
-        if (heroCopy && !reduceMotion) {
-            // Fly the old info out; the action buttons stay in place.
-            heroInfoElements().forEach(el => {
-                el.style.transition =
-                    "transform 200ms cubic-bezier(0.3, 0, 1, 1), opacity 200ms cubic-bezier(0.3, 0, 1, 1)";
-                el.style.transform =
-                    `translate3d(${direction * 110}px, 0, 0)`;
-                el.style.opacity = "0";
-            });
-        } else {
-            resetHeroDragVisual();
-        }
-
         showFeaturedMovie(currentFeaturedIndex + direction)
             .finally(resetHeroDragVisual);
     } else if (heroCopy && !reduceMotion) {
-        // Spring back to rest.
-        heroInfoElements().forEach(el => {
-            el.style.transition =
-                "transform 250ms cubic-bezier(0.2, 0, 0, 1), opacity 250ms cubic-bezier(0.2, 0, 0, 1)";
-            el.style.transform = "";
-            el.style.opacity = "";
-        });
+        hero.classList.add("is-drag-snapping");
+        resetHeroDragVisual();
 
         heroSnapTimer = setTimeout(() => {
             if (heroCopy && !heroSwiping) {
-                heroInfoElements().forEach(el => {
-                    el.style.transition = "";
-                    el.style.willChange = "";
-                });
+                hero.classList.remove("is-drag-snapping");
+                resetHeroDragVisual();
             }
-        }, 280);
+        }, 320);
     } else {
         resetHeroDragVisual();
     }
