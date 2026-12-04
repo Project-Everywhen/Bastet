@@ -773,6 +773,139 @@ const originalAttributes = new WeakMap();
 const translatedTextSources = new Map();
 let activeLanguage = "en";
 
+const DETAIL_TRANSLATIONS = {
+    es: {
+        "Back": "Volver", "Back to discover": "Volver a descubrir",
+        "We couldn’t load this title": "No pudimos cargar este título",
+        "Check your connection and try again.": "Comprueba tu conexión e inténtalo de nuevo.",
+        "Try again": "Intentar de nuevo", "Loading title details…": "Cargando los detalles del título…",
+        "View details for {title}": "Ver los detalles de {title}", "Play": "Reproducir",
+        "Playback isn’t configured in this prototype.": "La reproducción no está configurada en esta versión de prueba.",
+        "Production": "Producción", "Cast & Crew": "Reparto y equipo",
+        "Cast information isn’t available.": "La información del reparto no está disponible.",
+        "Trailers": "Tráilers", "Filter videos by type": "Filtrar vídeos por tipo",
+        "No trailers or videos are available.": "No hay tráileres ni vídeos disponibles.",
+        "All videos": "Todos los vídeos", "Details": "Detalles", "Status": "Estado",
+        "Release date": "Fecha de estreno", "Runtime": "Duración",
+        "Certification": "Clasificación", "Origin country": "País de origen",
+        "More Like This": "Más como esto", "No recommendations are available.": "No hay recomendaciones disponibles.",
+        "Play trailer: {title}": "Reproducir tráiler: {title}",
+        "No synopsis is available for this title.": "No hay una sinopsis disponible para este título.",
+        "This title link is invalid or incomplete.": "El enlace de este título no es válido o está incompleto.",
+        "TMDB returned an invalid title response.": "TMDB devolvió una respuesta de título no válida.",
+        "Unable to load title details.": "No se pudieron cargar los detalles del título.",
+        "Video": "Vídeo", "Untitled video": "Vídeo sin título",
+        "Trailer": "Tráiler", "Teaser": "Avance", "Clip": "Clip",
+        "Featurette": "Reportaje", "Behind the Scenes": "Entre bastidores",
+        "Director": "Director", "Unknown": "Desconocido", "TV Show": "Serie",
+        "Powered by TMDB": "Con tecnología de TMDB"
+    },
+    fr: {
+        "Back": "Retour", "Back to discover": "Retour à la découverte",
+        "We couldn’t load this title": "Impossible de charger ce titre",
+        "Check your connection and try again.": "Vérifiez votre connexion et réessayez.",
+        "Try again": "Réessayer", "Loading title details…": "Chargement des détails du titre…",
+        "View details for {title}": "Voir les détails de {title}", "Play": "Lecture",
+        "Playback isn’t configured in this prototype.": "La lecture n’est pas configurée dans ce prototype.",
+        "Production": "Production", "Cast & Crew": "Distribution et équipe",
+        "Cast information isn’t available.": "Les informations sur la distribution ne sont pas disponibles.",
+        "Trailers": "Bandes-annonces", "Filter videos by type": "Filtrer les vidéos par type",
+        "No trailers or videos are available.": "Aucune bande-annonce ou vidéo n’est disponible.",
+        "All videos": "Toutes les vidéos", "Details": "Détails", "Status": "Statut",
+        "Release date": "Date de sortie", "Runtime": "Durée",
+        "Certification": "Classification", "Origin country": "Pays d’origine",
+        "More Like This": "Dans le même genre", "No recommendations are available.": "Aucune recommandation n’est disponible.",
+        "Play trailer: {title}": "Lire la bande-annonce : {title}",
+        "No synopsis is available for this title.": "Aucun synopsis n’est disponible pour ce titre.",
+        "This title link is invalid or incomplete.": "Le lien de ce titre est invalide ou incomplet.",
+        "TMDB returned an invalid title response.": "TMDB a renvoyé une réponse de titre invalide.",
+        "Unable to load title details.": "Impossible de charger les détails du titre.",
+        "Video": "Vidéo", "Untitled video": "Vidéo sans titre",
+        "Trailer": "Bande-annonce", "Teaser": "Teaser", "Clip": "Extrait",
+        "Featurette": "Coulisses", "Behind the Scenes": "Dans les coulisses",
+        "Director": "Réalisation", "Unknown": "Inconnu", "TV Show": "Série",
+        "Powered by TMDB": "Propulsé par TMDB"
+    },
+    de: {
+        "Back": "Zurück", "Back to discover": "Zurück zur Entdecken-Seite",
+        "We couldn’t load this title": "Dieser Titel konnte nicht geladen werden",
+        "Check your connection and try again.": "Prüfe deine Verbindung und versuche es erneut.",
+        "Try again": "Erneut versuchen", "Loading title details…": "Titeldetails werden geladen…",
+        "View details for {title}": "Details zu {title} anzeigen", "Play": "Abspielen",
+        "Playback isn’t configured in this prototype.": "Die Wiedergabe ist in diesem Prototyp nicht eingerichtet.",
+        "Production": "Produktion", "Cast & Crew": "Besetzung und Team",
+        "Cast information isn’t available.": "Informationen zur Besetzung sind nicht verfügbar.",
+        "Trailers": "Trailer", "Filter videos by type": "Videos nach Typ filtern",
+        "No trailers or videos are available.": "Keine Trailer oder Videos verfügbar.",
+        "All videos": "Alle Videos", "Details": "Details", "Status": "Status",
+        "Release date": "Veröffentlichungsdatum", "Runtime": "Laufzeit",
+        "Certification": "Altersfreigabe", "Origin country": "Herkunftsland",
+        "More Like This": "Ähnliche Titel", "No recommendations are available.": "Keine Empfehlungen verfügbar.",
+        "Play trailer: {title}": "Trailer abspielen: {title}",
+        "No synopsis is available for this title.": "Für diesen Titel ist keine Zusammenfassung verfügbar.",
+        "This title link is invalid or incomplete.": "Der Titellink ist ungültig oder unvollständig.",
+        "TMDB returned an invalid title response.": "TMDB hat eine ungültige Titelantwort zurückgegeben.",
+        "Unable to load title details.": "Titeldetails konnten nicht geladen werden.",
+        "Video": "Video", "Untitled video": "Video ohne Titel",
+        "Trailer": "Trailer", "Teaser": "Teaser", "Clip": "Clip",
+        "Featurette": "Featurette", "Behind the Scenes": "Hinter den Kulissen",
+        "Director": "Regie", "Unknown": "Unbekannt", "TV Show": "Serie",
+        "Powered by TMDB": "Unterstützt von TMDB"
+    },
+    hi: {
+        "Back": "वापस", "Back to discover": "खोज पृष्ठ पर वापस जाएँ",
+        "We couldn’t load this title": "यह शीर्षक लोड नहीं हो सका",
+        "Check your connection and try again.": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+        "Try again": "फिर कोशिश करें", "Loading title details…": "शीर्षक की जानकारी लोड हो रही है…",
+        "View details for {title}": "{title} की जानकारी देखें", "Play": "चलाएँ",
+        "Playback isn’t configured in this prototype.": "इस प्रोटोटाइप में प्लेबैक सेट नहीं है।",
+        "Production": "निर्माण", "Cast & Crew": "कलाकार और क्रू",
+        "Cast information isn’t available.": "कलाकारों की जानकारी उपलब्ध नहीं है।",
+        "Trailers": "ट्रेलर", "Filter videos by type": "वीडियो प्रकार से फ़िल्टर करें",
+        "No trailers or videos are available.": "कोई ट्रेलर या वीडियो उपलब्ध नहीं है।",
+        "All videos": "सभी वीडियो", "Details": "जानकारी", "Status": "स्थिति",
+        "Release date": "रिलीज़ की तारीख", "Runtime": "अवधि",
+        "Certification": "प्रमाणन", "Origin country": "मूल देश",
+        "More Like This": "इसी तरह के शीर्षक", "No recommendations are available.": "कोई सुझाव उपलब्ध नहीं है।",
+        "Play trailer: {title}": "ट्रेलर चलाएँ: {title}",
+        "No synopsis is available for this title.": "इस शीर्षक का सारांश उपलब्ध नहीं है।",
+        "This title link is invalid or incomplete.": "शीर्षक का लिंक अमान्य या अधूरा है।",
+        "TMDB returned an invalid title response.": "TMDB ने शीर्षक की अमान्य जानकारी दी।",
+        "Unable to load title details.": "शीर्षक की जानकारी लोड नहीं हो सकी।",
+        "Video": "वीडियो", "Untitled video": "बिना शीर्षक वाला वीडियो",
+        "Trailer": "ट्रेलर", "Teaser": "टीज़र", "Clip": "क्लिप",
+        "Featurette": "फ़ीचर वीडियो", "Behind the Scenes": "पर्दे के पीछे",
+        "Director": "निर्देशक", "Unknown": "अज्ञात", "TV Show": "टीवी शो",
+        "Powered by TMDB": "TMDB द्वारा संचालित"
+    },
+    ml: {
+        "Back": "തിരികെ", "Back to discover": "കണ്ടെത്തൽ പേജിലേക്ക് മടങ്ങുക",
+        "We couldn’t load this title": "ഈ ശീർഷകം ലോഡ് ചെയ്യാനായില്ല",
+        "Check your connection and try again.": "കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
+        "Try again": "വീണ്ടും ശ്രമിക്കുക", "Loading title details…": "ശീർഷക വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+        "View details for {title}": "{title}-ന്റെ വിവരങ്ങൾ കാണുക", "Play": "പ്ലേ ചെയ്യുക",
+        "Playback isn’t configured in this prototype.": "ഈ പ്രോട്ടോടൈപ്പിൽ പ്ലേബാക്ക് ക്രമീകരിച്ചിട്ടില്ല.",
+        "Production": "നിർമ്മാണം", "Cast & Crew": "അഭിനേതാക്കളും സംഘവും",
+        "Cast information isn’t available.": "അഭിനേതാക്കളുടെ വിവരങ്ങൾ ലഭ്യമല്ല.",
+        "Trailers": "ട്രെയിലറുകൾ", "Filter videos by type": "വീഡിയോ തരം അനുസരിച്ച് ഫിൽട്ടർ ചെയ്യുക",
+        "No trailers or videos are available.": "ട്രെയിലറുകളോ വീഡിയോകളോ ലഭ്യമല്ല.",
+        "All videos": "എല്ലാ വീഡിയോകളും", "Details": "വിവരങ്ങൾ", "Status": "നില",
+        "Release date": "റിലീസ് തീയതി", "Runtime": "ദൈർഘ്യം",
+        "Certification": "സർട്ടിഫിക്കേഷൻ", "Origin country": "ഉത്ഭവ രാജ്യം",
+        "More Like This": "ഇതുപോലുള്ളവ", "No recommendations are available.": "ശുപാർശകൾ ലഭ്യമല്ല.",
+        "Play trailer: {title}": "ട്രെയിലർ പ്ലേ ചെയ്യുക: {title}",
+        "No synopsis is available for this title.": "ഈ ശീർഷകത്തിന് സംഗ്രഹം ലഭ്യമല്ല.",
+        "This title link is invalid or incomplete.": "ശീർഷക ലിങ്ക് അസാധുവോ അപൂർണ്ണമോ ആണ്.",
+        "TMDB returned an invalid title response.": "TMDB അസാധുവായ ശീർഷക വിവരമാണ് നൽകിയത്.",
+        "Unable to load title details.": "ശീർഷക വിവരങ്ങൾ ലോഡ് ചെയ്യാനായില്ല.",
+        "Video": "വീഡിയോ", "Untitled video": "പേരില്ലാത്ത വീഡിയോ",
+        "Trailer": "ട്രെയിലർ", "Teaser": "ടീസർ", "Clip": "ക്ലിപ്പ്",
+        "Featurette": "ഫീച്ചററ്റ്", "Behind the Scenes": "അണിയറക്കാഴ്ചകൾ",
+        "Director": "സംവിധായകൻ", "Unknown": "അജ്ഞാതം", "TV Show": "ടിവി ഷോ",
+        "Powered by TMDB": "TMDB നൽകുന്നത്"
+    }
+};
+
 function sourceTextFor(value) {
     const trimmed = value.trim();
 
@@ -784,7 +917,9 @@ function sourceTextFor(value) {
 }
 
 function translateString(source, values = {}) {
-    const translated = TRANSLATIONS[activeLanguage]?.[source] || source;
+    const translated = TRANSLATIONS[activeLanguage]?.[source] ||
+        DETAIL_TRANSLATIONS[activeLanguage]?.[source] ||
+        source;
     const result = translated.replace(/\{(\w+)\}/g, (match, key) =>
         Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
     );

@@ -1,0 +1,624 @@
+import { TMDB_LANGUAGE, WATCH_REGION } from "./config.js";
+import {
+    addToWatchlist,
+    getWatchlist,
+    removeFromWatchlist,
+    getPreferences,
+    STORAGE_CHANGE_EVENT
+} from "./storage.js";
+import { getLanguage, setLanguage, t } from "./localization.js";
+import { imageUrl, tmdb } from "./tmdb.js";
+
+const params = new URLSearchParams(window.location.search);
+const mediaId = Number(params.get("id"));
+const mediaType = params.get("type");
+const validRequest = Number.isSafeInteger(mediaId) &&
+    mediaId > 0 &&
+    ["movie", "tv"].includes(mediaType);
+
+const elements = {
+    loading: document.querySelector("#md-loading"),
+    error: document.querySelector("#md-error"),
+    errorMessage: document.querySelector("#md-error-message"),
+    retry: document.querySelector("#md-retry"),
+    detail: document.querySelector("#md-detail"),
+    backdrop: document.querySelector("#md-backdrop-blur"),
+    heroBackdrop: document.querySelector("#md-hero-backdrop"),
+    title: document.querySelector("#md-title"),
+    year: document.querySelector("#md-year"),
+    runtimeWrap: document.querySelector("#md-runtime-wrap"),
+    runtime: document.querySelector("#md-runtime"),
+    certificationWrap: document.querySelector("#md-certification-wrap"),
+    certification: document.querySelector("#md-certification"),
+    ratingWrap: document.querySelector("#md-rating-wrap"),
+    rating: document.querySelector("#md-rating"),
+    genres: document.querySelector("#md-genres"),
+    overview: document.querySelector("#md-overview"),
+    watchlist: document.querySelector("#md-watchlist"),
+    watchlistIcon: document.querySelector("#md-watchlist-icon"),
+    watchlistLabel: document.querySelector("#md-watchlist-label"),
+    watchlistStatus: document.querySelector("#md-watchlist-status"),
+    productionSection: document.querySelector("#md-production-section"),
+    production: document.querySelector("#md-production"),
+    cast: document.querySelector("#md-cast"),
+    castEmpty: document.querySelector("#md-cast-empty"),
+    videoFilterWrap: document.querySelector("#md-video-filter-wrap"),
+    videoFilter: document.querySelector("#md-video-filter"),
+    trailers: document.querySelector("#md-trailers"),
+    trailersEmpty: document.querySelector("#md-trailers-empty"),
+    factsKind: document.querySelector("#md-facts-kind"),
+    facts: document.querySelector("#md-facts"),
+    recommendations: document.querySelector("#md-recommendations"),
+    recommendationsEmpty: document.querySelector("#md-recommendations-empty"),
+    trailerDialog: document.querySelector("#md-trailer-dialog"),
+    trailerTitle: document.querySelector("#md-trailer-title"),
+    trailerFrame: document.querySelector("#md-trailer-frame"),
+    trailerClose: document.querySelector("#md-trailer-close")
+};
+
+let movie = null;
+let videos = [];
+
+function applyStoredPreferences() {
+    const preferences = getPreferences();
+
+    if (!preferences) {
+        return;
+    }
+
+    const themes = ["white", "crimson", "ocean", "violet", "emerald", "amber", "rose", "custom"];
+
+    if (themes.includes(preferences.theme)) {
+        document.documentElement.dataset.theme = preferences.theme;
+    }
+
+    const customAccent = typeof preferences.customTheme === "string" &&
+        /^#[\da-f]{6}$/i.test(preferences.customTheme)
+        ? preferences.customTheme
+        : "";
+
+    if (customAccent) {
+        const channels = customAccent.slice(1).match(/.{2}/g).map(value =>
+            Number.parseInt(value, 16) / 255
+        );
+        const luminance = channels
+            .map(channel => channel <= 0.04045
+                ? channel / 12.92
+                : ((channel + 0.055) / 1.055) ** 2.4)
+            .reduce((sum, channel, index) =>
+                sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+        const darkInkContrast = (luminance + 0.05) / 0.05;
+        const lightInkContrast = 1.05 / (luminance + 0.05);
+        const ink = darkInkContrast >= lightInkContrast ? "#111111" : "#ffffff";
+        const hoverMix = ink === "#111111" ? "#000000" : "#ffffff";
+        const root = document.documentElement;
+
+        root.style.setProperty("--custom-accent", customAccent);
+        root.style.setProperty("--custom-accent-ink", ink);
+        root.style.setProperty(
+            "--custom-accent-hover",
+            `color-mix(in srgb, ${customAccent} 84%, ${hoverMix})`
+        );
+        root.style.setProperty("--custom-active-icon-accent", customAccent);
+    }
+
+    setLanguage(preferences.language);
+}
+
+applyStoredPreferences();
+
+function mediaTitle(item) {
+    return item?.title || item?.name || t("Untitled");
+}
+
+function displayDate(value, options = {}) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return "";
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+
+    if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+    ) {
+        return "";
+    }
+
+    return new Intl.DateTimeFormat(getLanguage(), options).format(date);
+}
+
+function formatRuntime(minutes) {
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+        return "";
+    }
+
+    const total = Math.round(minutes);
+    const hours = Math.floor(total / 60);
+    const remaining = total % 60;
+
+    if (!hours) {
+        return `${remaining} min`;
+    }
+
+    return remaining ? `${hours}h ${remaining}m` : `${hours}h`;
+}
+
+function languageName(code) {
+    if (!code) {
+        return "";
+    }
+
+    try {
+        return new Intl.DisplayNames([getLanguage()], { type: "language" }).of(code) || code.toUpperCase();
+    } catch (error) {
+        console.warn("Could not format the original language:", error);
+        return code.toUpperCase();
+    }
+}
+
+function certificationFor(details) {
+    if (mediaType === "movie") {
+        const releases = details.release_dates?.results || [];
+        const region = releases.find(item => item.iso_3166_1 === WATCH_REGION) ||
+            releases.find(item => item.iso_3166_1 === "US") ||
+            releases.find(item => item.release_dates?.some(release => release.certification));
+        const release = region?.release_dates?.find(item => item.certification);
+        return release?.certification?.trim() || "";
+    }
+
+    const ratings = details.content_ratings?.results || [];
+    return ratings.find(item => item.iso_3166_1 === WATCH_REGION)?.rating ||
+        ratings.find(item => item.iso_3166_1 === "US")?.rating ||
+        "";
+}
+
+function showError(message, canRetry = true) {
+    elements.loading.hidden = true;
+    elements.detail.hidden = true;
+    elements.error.hidden = false;
+    elements.errorMessage.textContent = message;
+    elements.retry.hidden = !canRetry;
+}
+
+function setBackdrop(path) {
+    if (!path) {
+        elements.backdrop.hidden = true;
+        elements.heroBackdrop.hidden = true;
+        return;
+    }
+
+    const url = imageUrl(path, window.matchMedia("(max-width: 640px)").matches ? "w1280" : "original");
+    elements.backdrop.src = url;
+    elements.backdrop.hidden = false;
+    elements.backdrop.onerror = () => {
+        elements.backdrop.hidden = true;
+    };
+
+    elements.heroBackdrop.src = url;
+    elements.heroBackdrop.hidden = false;
+    elements.heroBackdrop.onerror = () => {
+        elements.heroBackdrop.hidden = true;
+    };
+}
+
+function setWatchlistState() {
+    const saved = getWatchlist().some(item =>
+        item.id === movie.id && item.mediaType === mediaType
+    );
+
+    elements.watchlist.setAttribute("aria-pressed", String(saved));
+    elements.watchlistIcon.textContent = saved ? "bookmark_added" : "bookmark_add";
+    elements.watchlistLabel.textContent = saved ? t("In Watchlist") : t("Watchlist");
+    elements.watchlist.setAttribute(
+        "aria-label",
+        t(saved ? "Remove {title} from watchlist" : "Add {title} to watchlist", {
+            title: mediaTitle(movie)
+        })
+    );
+}
+
+function renderProduction(companies) {
+    elements.production.replaceChildren();
+    const availableCompanies = (companies || []).filter(company =>
+        company?.name && (company.logo_path || company.name)
+    );
+
+    elements.productionSection.hidden = availableCompanies.length === 0;
+
+    availableCompanies.forEach(company => {
+        const item = document.createElement("li");
+        item.className = "md-production-item";
+
+        if (company.logo_path) {
+            const logo = document.createElement("img");
+            logo.src = imageUrl(company.logo_path, "w185");
+            logo.alt = company.name;
+            logo.loading = "lazy";
+            logo.decoding = "async";
+            logo.onerror = () => {
+                logo.remove();
+                const fallback = document.createElement("span");
+                fallback.className = "md-production-name";
+                fallback.textContent = company.name;
+                item.append(fallback);
+            };
+            item.append(logo);
+        } else {
+            const fallback = document.createElement("span");
+            fallback.className = "md-production-name";
+            fallback.textContent = company.name;
+            item.append(fallback);
+        }
+
+        elements.production.append(item);
+    });
+}
+
+function renderCast(credits) {
+    elements.cast.replaceChildren();
+    const crew = credits?.crew || [];
+    const director = crew.find(person => person.job === "Director");
+    const people = director ? [{ ...director, character: t("Director") }] : [];
+    const seen = new Set(director ? [director.id] : []);
+
+    for (const person of credits?.cast || []) {
+        if (people.length >= 16) {
+            break;
+        }
+        if (!person?.id || seen.has(person.id)) {
+            continue;
+        }
+        seen.add(person.id);
+        people.push(person);
+    }
+
+    elements.castEmpty.hidden = people.length > 0;
+
+    people.forEach(person => {
+        const item = document.createElement("li");
+        item.className = "md-person";
+        const art = document.createElement("span");
+        art.className = "md-person-art";
+
+        if (person.profile_path) {
+            const image = document.createElement("img");
+            image.src = imageUrl(person.profile_path, "w185");
+            image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.onerror = () => {
+                image.remove();
+                const icon = document.createElement("span");
+                icon.className = "material-symbols-rounded";
+                icon.setAttribute("aria-hidden", "true");
+                icon.textContent = "person";
+                art.append(icon);
+            };
+            art.append(image);
+        } else {
+            const icon = document.createElement("span");
+            icon.className = "material-symbols-rounded";
+            icon.setAttribute("aria-hidden", "true");
+            icon.textContent = "person";
+            art.append(icon);
+        }
+
+        const name = document.createElement("span");
+        name.className = "md-person-name";
+        name.textContent = person.name || t("Unknown");
+        const role = document.createElement("span");
+        role.className = "md-person-role";
+        role.textContent = person.character || person.job || person.department || "";
+        item.append(art, name, role);
+        elements.cast.append(item);
+    });
+}
+
+function availableVideos() {
+    return (movie?.videos?.results || []).filter(video =>
+        video.site === "YouTube" &&
+        typeof video.key === "string" &&
+        /^[A-Za-z0-9_-]{11}$/.test(video.key)
+    );
+}
+
+function renderVideos() {
+    const selectedType = elements.videoFilter.value;
+    const filtered = selectedType === "all"
+        ? videos
+        : videos.filter(video => video.type === selectedType);
+    elements.trailers.replaceChildren();
+    elements.trailersEmpty.hidden = filtered.length > 0;
+
+    filtered.slice(0, 12).forEach(video => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "md-trailer-card";
+        button.setAttribute("aria-label", t("Play trailer: {title}", {
+            title: video.name || t("Untitled video")
+        }));
+
+        const thumbnail = document.createElement("span");
+        thumbnail.className = "md-trailer-image";
+        const image = document.createElement("img");
+        image.src = `https://img.youtube.com/vi/${encodeURIComponent(video.key)}/hqdefault.jpg`;
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.onerror = () => {
+            button.hidden = true;
+        };
+        const play = document.createElement("span");
+        play.className = "md-trailer-play";
+        play.setAttribute("aria-hidden", "true");
+        const icon = document.createElement("span");
+        icon.className = "material-symbols-rounded";
+        icon.textContent = "play_arrow";
+        play.append(icon);
+        thumbnail.append(image, play);
+
+        const title = document.createElement("span");
+        title.className = "md-trailer-title";
+        title.textContent = video.name || video.type || t("Video");
+        const date = document.createElement("span");
+        date.className = "md-trailer-date";
+        date.textContent = displayDate(video.published_at, { year: "numeric" });
+        button.append(thumbnail, title);
+        if (date.textContent) {
+            button.append(date);
+        }
+        button.addEventListener("click", () => openTrailer(video));
+        elements.trailers.append(button);
+    });
+}
+
+function openTrailer(video) {
+    elements.trailerTitle.textContent = video.name || t("Trailer");
+    elements.trailerFrame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.key)}?autoplay=1&rel=0`;
+    elements.trailerDialog.showModal();
+}
+
+function renderFacts(details, certification) {
+    const releaseDate = details.release_date || details.first_air_date || "";
+    const country = details.production_countries?.[0]?.name ||
+        details.origin_country?.[0] ||
+        "";
+    const runtime = mediaType === "movie"
+        ? formatRuntime(details.runtime)
+        : formatRuntime(details.episode_run_time?.[0]);
+    const facts = [
+        [t("Status"), details.status],
+        [t("Release date"), displayDate(releaseDate, { year: "numeric", month: "long", day: "numeric" })],
+        [t("Runtime"), runtime],
+        [t("Certification"), certification],
+        [t("Origin country"), country],
+        [t("Original language"), languageName(details.original_language)]
+    ].filter(([, value]) => value);
+
+    elements.facts.replaceChildren();
+    facts.forEach(([label, value]) => {
+        const row = document.createElement("div");
+        row.className = "md-fact";
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const description = document.createElement("dd");
+        description.textContent = value;
+        row.append(term, description);
+        elements.facts.append(row);
+    });
+}
+
+function createRecommendationCard(item) {
+    const article = document.createElement("article");
+    article.className = "media-card media-card--poster md-recommendation";
+    const title = mediaTitle(item);
+    const url = new URL("movie.html", window.location.href);
+    url.searchParams.set("id", String(item.id));
+    url.searchParams.set("type", mediaType);
+
+    const art = document.createElement("div");
+    art.className = "media-art";
+    const link = document.createElement("a");
+    link.className = "media-art-link md-poster-link";
+    link.href = url.href;
+    link.setAttribute("aria-label", t("View details for {title}", { title }));
+    const posterPath = item.poster_path;
+
+    if (posterPath) {
+        const image = document.createElement("img");
+        image.className = "media-image";
+        image.src = imageUrl(posterPath, "w342");
+        image.alt = t("{title} poster", { title });
+        image.loading = "lazy";
+        image.decoding = "async";
+        link.append(image);
+        art.append(link);
+    }
+
+    const details = document.createElement("div");
+    details.className = "media-card-details";
+    const heading = document.createElement("h3");
+    const titleLink = document.createElement("a");
+    titleLink.href = url.href;
+    titleLink.textContent = title;
+    heading.append(titleLink);
+    const year = document.createElement("p");
+    year.textContent = (item.release_date || item.first_air_date || "").slice(0, 4) || "—";
+    details.append(heading, year);
+    article.append(art, details);
+    return article;
+}
+
+function renderRecommendations(items) {
+    const seen = new Set([`${mediaType}:${mediaId}`]);
+    const recommendations = (items || []).filter(item => {
+        if (!item?.id || !item.poster_path) {
+            return false;
+        }
+        const key = `${mediaType}:${item.id}`;
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
+
+    elements.recommendations.replaceChildren();
+    recommendations.slice(0, 18).forEach(item => {
+        elements.recommendations.append(createRecommendationCard(item));
+    });
+    elements.recommendationsEmpty.hidden = recommendations.length > 0;
+}
+
+function renderDetails(details) {
+    movie = details;
+    const title = mediaTitle(details);
+    const releaseDate = details.release_date || details.first_air_date || "";
+    const certification = certificationFor(details);
+    const runtime = mediaType === "movie"
+        ? formatRuntime(details.runtime)
+        : formatRuntime(details.episode_run_time?.[0]);
+
+    document.title = `${title} — Bastet`;
+    elements.title.textContent = title;
+    elements.year.textContent = releaseDate.slice(0, 4);
+    elements.runtime.textContent = runtime;
+    elements.runtimeWrap.hidden = !runtime;
+    elements.certification.textContent = certification;
+    elements.certificationWrap.hidden = !certification;
+
+    const rating = Number(details.vote_average);
+    elements.ratingWrap.hidden = !Number.isFinite(rating) || rating <= 0;
+    elements.rating.textContent = Number.isFinite(rating) ? rating.toFixed(1) : "";
+
+    elements.genres.textContent = (details.genres || [])
+        .map(genre => genre.name)
+        .filter(Boolean)
+        .join(" · ");
+    elements.genres.hidden = !elements.genres.textContent;
+    elements.overview.textContent = details.overview || t("No synopsis is available.");
+    setBackdrop(details.backdrop_path || details.poster_path);
+    renderProduction(details.production_companies);
+    renderCast(details.credits);
+    renderFacts(details, certification);
+    renderRecommendations(details.recommendations?.results);
+    elements.factsKind.textContent = mediaType === "tv" ? t("TV Show") : t("Movie");
+
+    videos = availableVideos();
+    const videoTypes = [...new Set(videos.map(video => video.type).filter(Boolean))].sort();
+    elements.videoFilter.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = t("All videos");
+    elements.videoFilter.append(allOption);
+
+    if (videoTypes.length > 1) {
+        videoTypes.forEach(type => {
+            const option = document.createElement("option");
+            option.value = type;
+            option.textContent = type;
+            elements.videoFilter.append(option);
+        });
+        elements.videoFilterWrap.hidden = false;
+    } else {
+        elements.videoFilterWrap.hidden = true;
+        elements.videoFilter.value = "all";
+    }
+    renderVideos();
+    setWatchlistState();
+    elements.loading.hidden = true;
+    elements.error.hidden = true;
+    elements.detail.hidden = false;
+}
+
+async function loadDetails() {
+    if (!validRequest) {
+        showError(t("This title link is invalid or incomplete."), false);
+        return;
+    }
+
+    elements.error.hidden = true;
+    elements.detail.hidden = true;
+    elements.loading.hidden = false;
+
+    try {
+        const details = await tmdb(`/${mediaType}/${mediaId}`, {
+            language: TMDB_LANGUAGE,
+            append_to_response: "credits,videos,recommendations,release_dates,content_ratings"
+        });
+        if (!details || Number(details.id) !== mediaId) {
+            throw new Error(t("TMDB returned an invalid title response."));
+        }
+        renderDetails(details);
+    } catch (error) {
+        console.error("Could not load title details:", error);
+        showError(error instanceof Error ? error.message : t("Unable to load title details."));
+    }
+}
+
+elements.retry.addEventListener("click", loadDetails);
+elements.videoFilter.addEventListener("change", renderVideos);
+elements.watchlist.addEventListener("click", () => {
+    if (!movie) {
+        return;
+    }
+
+    const saved = getWatchlist().some(item =>
+        item.id === movie.id && item.mediaType === mediaType
+    );
+    const candidate = {
+        id: movie.id,
+        mediaType,
+        title: mediaTitle(movie),
+        posterPath: movie.poster_path,
+        backdropPath: movie.backdrop_path,
+        releaseDate: movie.release_date || movie.first_air_date,
+        voteAverage: movie.vote_average,
+        overview: movie.overview
+    };
+    const result = saved
+        ? removeFromWatchlist(candidate)
+        : addToWatchlist(candidate);
+
+    if (!result.ok) {
+        elements.watchlistStatus.textContent = t("This title could not be updated in your watchlist.");
+        return;
+    }
+
+    setWatchlistState();
+    elements.watchlistStatus.textContent = result.persisted
+        ? t(saved ? "{title} removed from your watchlist." : "{title} added to your watchlist.", {
+            title: mediaTitle(movie)
+        })
+        : t("{title} is updated for this tab only; browser storage is unavailable.", {
+            title: mediaTitle(movie)
+        });
+});
+
+window.addEventListener(STORAGE_CHANGE_EVENT, event => {
+    if (event.detail?.collection === "watchlist" && movie) {
+        setWatchlistState();
+    }
+
+    if (event.detail?.collection === "preferences" && event.detail.source === "storage") {
+        applyStoredPreferences();
+        if (movie) {
+            document.title = `${mediaTitle(movie)} — Bastet`;
+        }
+    }
+});
+
+elements.trailerClose.addEventListener("click", () => elements.trailerDialog.close());
+elements.trailerDialog.addEventListener("close", () => {
+    elements.trailerFrame.removeAttribute("src");
+});
+elements.trailerDialog.addEventListener("click", event => {
+    if (event.target === elements.trailerDialog) {
+        elements.trailerDialog.close();
+    }
+});
+
+loadDetails();

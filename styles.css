@@ -1058,6 +1058,29 @@ h1 {
     background: var(--surface-placeholder);
 }
 
+.media-art-link {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+}
+
+.media-art-link:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: -3px;
+}
+
+.media-card-details h3 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.media-card-details h3 a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .media-card--continue .media-art {
     aspect-ratio: 16 / 9;
 }

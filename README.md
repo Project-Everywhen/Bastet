@@ -33,6 +33,8 @@ Featured artwork crossfades over 550ms while the old and new hero copy move subt
 
 The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback progress yet; it will later come from Bastet's API/database.
 
+Movie and TV poster cards open `movie.html` with the selected TMDB ID and media type. The details page requests the title, credits, videos, recommendations, and release ratings together through the shared TMDB client. Watchlist actions use the same `storage.js` contract as the rest of the app. Full-title playback is not available in this prototype, so the Play control is intentionally disabled; available YouTube trailers can be previewed from the page.
+
 ## How the image loading works
 
 - `/{mediaType}/{id}?append_to_response=images&include_image_language=en,null` (i.e. `/movie/{id}` or `/tv/{id}`) returns title metadata together with its image arrays.

@@ -1,6 +1,4 @@
 import {
-    TMDB_ACCESS_TOKEN,
-    TMDB_API_KEY,
     TMDB_LANGUAGE,
     WATCH_REGION,
     FEATURED_MOVIES,
@@ -16,9 +14,7 @@ import {
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
-
-const API_BASE = "https://api.themoviedb.org/3";
-const IMAGE_BASE = "https://image.tmdb.org/t/p/";
+import { imageUrl, tmdb } from "./tmdb.js";
 
 // TMDB artwork size presets. Backdrops render wider than TMDB's
 // largest fixed size (w1280) on most screens, so desktop uses the
@@ -50,52 +46,6 @@ function logoSize() {
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
-
-// Send an authenticated request to TMDB using either a bearer token or API key.
-async function tmdb(path, params = {}) {
-    const url = new URL(`${API_BASE}${path}`);
-
-    // Add only values that TMDB can use as query parameters.
-    for (const [key, value] of Object.entries(params)) {
-        if (value !== undefined && value !== null && value !== "") {
-            url.searchParams.append(key, value);
-        }
-    }
-
-    const token = (TMDB_ACCESS_TOKEN || "").trim();
-    const apiKey = (TMDB_API_KEY || "").trim();
-
-    if (!token && !apiKey) {
-        throw new Error("TMDB credentials are missing.");
-    }
-
-    const headers = { accept: "application/json" };
-
-    if (token) {
-        headers.Authorization = `Bearer ${token}`;
-    } else {
-        url.searchParams.set("api_key", apiKey);
-    }
-
-    const response = await fetch(url, { headers });
-
-    if (!response.ok) {
-        const details = await response.json().catch(() => null);
-
-        console.error("TMDB request failed:", {
-            url: url.pathname,
-            status: response.status,
-            details
-        });
-
-        throw new Error(
-            details?.status_message ||
-            `TMDB request failed: ${response.status}`
-        );
-    }
-
-    return response.json();
-}
 
 // Session caches: details JSON stays in memory, while images are warmed
 // into the browser HTTP cache (TMDB's CDN already serves long-lived cache
@@ -201,11 +151,18 @@ async function loadFeaturedMovie(index) {
     warmFeaturedNeighbors(index);
 }
 
-// Build a TMDB image URL from a path returned by the API.
-function imageUrl(path, size) {
-    return path
-        ? `${IMAGE_BASE}${size}${path}`
-        : "";
+function movieDetailsUrl(media) {
+    const id = Number(media?.id);
+    const mediaType = media?.mediaType || media?.media_type || media?.type;
+
+    if (!Number.isSafeInteger(id) || id <= 0 || !["movie", "tv"].includes(mediaType)) {
+        return "";
+    }
+
+    const url = new URL("movie.html", window.location.href);
+    url.searchParams.set("id", String(id));
+    url.searchParams.set("type", mediaType);
+    return url.href;
 }
 
 // Filled rating star with standard grade, weight and optical size.
@@ -646,7 +603,20 @@ function createMediaCard(media, options = {}) {
         image.loading = "lazy";
         image.decoding = "async";
 
-        artwork.append(image);
+        const detailsUrl = !isContinue && !isUpcoming
+            ? movieDetailsUrl(media)
+            : "";
+
+        if (detailsUrl) {
+            const link = document.createElement("a");
+            link.className = "media-art-link";
+            link.href = detailsUrl;
+            link.setAttribute("aria-label", t("View details for {title}", { title }));
+            link.append(image);
+            artwork.append(link);
+        } else {
+            artwork.append(image);
+        }
     } else {
         artwork.textContent = t("Artwork unavailable");
     }
@@ -781,7 +751,18 @@ function createMediaCard(media, options = {}) {
 
     const heading = document.createElement("h3");
     const label = document.createElement("span");
-    label.textContent = title;
+
+    const detailsUrl = movieDetailsUrl(media);
+
+    if (detailsUrl) {
+        const titleLink = document.createElement("a");
+        titleLink.href = detailsUrl;
+        titleLink.textContent = title;
+        label.append(titleLink);
+    } else {
+        label.textContent = title;
+    }
+
     heading.append(label);
 
     const metadata = document.createElement("p");
@@ -1445,11 +1426,11 @@ document.querySelector("#hero-more-info").addEventListener("click", () => {
         return;
     }
 
-    window.open(
-        `https://www.themoviedb.org/${currentFeaturedRef.mediaType}/${currentFeaturedRef.id}`,
-        "_blank",
-        "noopener"
-    );
+    const detailsUrl = movieDetailsUrl(currentFeaturedRef);
+
+    if (detailsUrl) {
+        window.location.href = detailsUrl;
+    }
 });
 
 const hero = document.querySelector("#featured-hero");
@@ -2532,8 +2513,10 @@ function createDiscoverCard(media) {
     card.dataset.genre = genreName;
     card.dataset.title = title;
 
-    const posterWrap = document.createElement("div");
+    const posterWrap = document.createElement("a");
     posterWrap.className = "poster-wrap";
+    posterWrap.href = movieDetailsUrl(media);
+    posterWrap.setAttribute("aria-label", t("View details for {title}", { title }));
 
     if (media.poster_path) {
         const image = document.createElement("img");
@@ -2551,7 +2534,10 @@ function createDiscoverCard(media) {
     titleRow.className = "movie-title-row";
 
     const heading = document.createElement("h3");
-    heading.textContent = title;
+    const titleLink = document.createElement("a");
+    titleLink.href = movieDetailsUrl(media);
+    titleLink.textContent = title;
+    heading.append(titleLink);
 
     const ratingBadge = document.createElement("span");
     ratingBadge.className = "rating";
