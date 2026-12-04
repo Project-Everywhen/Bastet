@@ -81,12 +81,17 @@
   margin-bottom: clamp(36px, 7vw, 48px);
 }
 
-.login-wordmark {
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 750;
-  letter-spacing: .22em;
+.login-brand {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  transition: background var(--motion-duration-short4) var(--motion-ease-standard);
 }
+
+.login-brand:hover { background: var(--surface-control); }
+.login-brand-logo { width: 28px; height: 28px; }
 
 .login-close {
   display: grid;
@@ -122,13 +127,6 @@
   font-size: 10px;
   font-weight: 650;
   letter-spacing: .16em;
-}
-
-.login-description {
-  margin: 0;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.5;
 }
 
 .login-form {

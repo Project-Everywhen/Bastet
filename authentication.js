@@ -9,10 +9,9 @@ const validationFields = [email, password, confirmPassword];
 const passwordToggles = document.querySelectorAll("[data-password-target]");
 const feedback = document.querySelector("#login-feedback");
 const closeLink = document.querySelector(".login-close");
-const homeLink = document.querySelector(".login-wordmark");
+const homeLink = document.querySelector(".login-brand");
 const eyebrow = document.querySelector("#login-eyebrow");
 const title = document.querySelector("#login-title");
-const description = document.querySelector("#login-description");
 const submitButton = document.querySelector("#login-submit");
 const modePrompt = document.querySelector("#login-mode-prompt");
 const modeToggle = document.querySelector("#login-mode-toggle");
@@ -133,9 +132,6 @@ modeToggle.addEventListener("click", () => {
     password.minLength = signingUp ? 8 : 0;
     eyebrow.textContent = signingUp ? "JOIN BASTET" : "WELCOME BACK";
     title.textContent = signingUp ? "Create your account" : "Sign in";
-    description.textContent = signingUp
-        ? "Create an account to make Bastet your own."
-        : "Pick up where your next great story begins.";
     submitButton.textContent = signingUp ? "Create account" : "Sign in";
     modePrompt.textContent = signingUp
         ? "Already have an account?"
