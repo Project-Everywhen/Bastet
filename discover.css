@@ -254,7 +254,7 @@
 .discover-prototype .active-filter-count { display: grid; min-width: 20px; height: 20px; place-items: center; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11px; }
 .discover-prototype .filter-panel {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
-  padding: 15px; border: 1px solid var(--line-frost); border-radius: 16px;
+  padding: 15px; margin-bottom: 20px; border: 1px solid var(--line-frost); border-radius: 16px;
   background: var(--surface-raised);
 }
 .discover-prototype .filter-control { display: grid; min-width: 0; gap: 7px; }
@@ -275,7 +275,7 @@
 .discover-prototype .catalog-pagination button:focus-visible {
   outline: 2px solid var(--text-primary); outline-offset: 3px;
 }
-.discover-prototype .active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.discover-prototype .active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
 .discover-prototype .active-filters:empty { display: none; }
 .discover-prototype .active-filter {
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px;
