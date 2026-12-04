@@ -88,16 +88,20 @@
             <span id="md-title-text"></span>
           </h1>
           <p class="md-meta">
-            <span id="md-year"></span>
-            <span id="md-rating-wrap" class="md-meta-item" hidden>
-              <span class="md-meta-separator" aria-hidden="true">•</span>
-              <span class="md-rating"><span class="material-symbols-rounded md-rating-star" aria-hidden="true">star</span><span id="md-rating"></span></span>
-            </span>
             <span id="md-genres-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-genres" class="md-genres"></span></span>
-            <span id="md-runtime-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-runtime"></span></span>
-            <span id="md-certification-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-certification" class="md-certification"></span></span>
+            <span class="md-meta-stats">
+              <span id="md-year"></span>
+              <span id="md-runtime-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-runtime"></span></span>
+              <span id="md-certification-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-certification" class="md-certification"></span></span>
+              <span id="md-rating-wrap" class="md-meta-item" hidden>
+                <span class="md-meta-separator" aria-hidden="true">•</span>
+                <span class="md-rating"><span class="material-symbols-rounded md-rating-star" aria-hidden="true">star</span><span id="md-rating"></span></span>
+              </span>
+            </span>
           </p>
+          <p id="md-director" class="md-director" hidden></p>
           <p id="md-overview" class="md-overview"></p>
+          <button id="md-overview-toggle" class="md-overview-toggle" type="button" aria-controls="md-overview" aria-expanded="false" hidden>Show more</button>
           <p id="md-watchlist-status" class="md-sr-only" role="status" aria-live="polite"></p>
           <div class="md-actions">
             <button class="md-button md-button-primary md-play" type="button" disabled aria-describedby="md-playback-note">

@@ -40,7 +40,9 @@ const elements = {
     rating: document.querySelector("#md-rating"),
     genresWrap: document.querySelector("#md-genres-wrap"),
     genres: document.querySelector("#md-genres"),
+    director: document.querySelector("#md-director"),
     overview: document.querySelector("#md-overview"),
+    overviewToggle: document.querySelector("#md-overview-toggle"),
     watchlist: document.querySelector("#md-watchlist"),
     watchlistLabel: document.querySelector("#md-watchlist-label"),
     watchlistStatus: document.querySelector("#md-watchlist-status"),
@@ -65,6 +67,7 @@ const elements = {
 let movie = null;
 let videos = [];
 let heroBlurFrame = 0;
+let overviewResizeFrame = 0;
 
 applyStoredPreferences();
 initializeSidebarNavigation();
@@ -84,6 +87,36 @@ function updateHeroScrollBlur() {
         const progress = Math.min(Math.max(-bounds.top / bounds.height, 0), 1);
         const blur = progress * MAX_HERO_SCROLL_BLUR_PX;
         elements.heroVisual.style.setProperty("--md-hero-scroll-blur", `${blur.toFixed(2)}px`);
+    });
+}
+
+function updateOverviewToggle() {
+    if (!elements.overview || !elements.overviewToggle) {
+        return;
+    }
+
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    elements.overview.classList.remove("is-expanded");
+    elements.overviewToggle.setAttribute("aria-expanded", "false");
+    elements.overviewToggle.textContent = t("Show more");
+
+    if (!isMobile) {
+        elements.overviewToggle.hidden = true;
+        return;
+    }
+
+    elements.overviewToggle.hidden =
+        elements.overview.scrollHeight <= elements.overview.clientHeight + 1;
+}
+
+function scheduleOverviewToggleUpdate() {
+    if (overviewResizeFrame) {
+        return;
+    }
+
+    overviewResizeFrame = window.requestAnimationFrame(() => {
+        overviewResizeFrame = 0;
+        updateOverviewToggle();
     });
 }
 
@@ -567,6 +600,11 @@ function renderDetails(details) {
         .filter(Boolean)
         .join(" · ");
     elements.genresWrap.hidden = !elements.genres.textContent;
+    const director = details.credits?.crew?.find(person => person.job === "Director");
+    elements.director.textContent = director?.name
+        ? `${t("Director")}: ${director.name}`
+        : "";
+    elements.director.hidden = !director?.name;
     elements.overview.textContent = details.overview || t("No synopsis is available.");
     setBackdrop(details.backdrop_path || details.poster_path);
     renderProduction(details.production_companies);
@@ -600,6 +638,7 @@ function renderDetails(details) {
     elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
+    updateOverviewToggle();
     updateHeroScrollBlur();
 }
 
@@ -631,7 +670,13 @@ async function loadDetails() {
 
 elements.retry.addEventListener("click", loadDetails);
 elements.videoFilter.addEventListener("change", renderVideos);
+elements.overviewToggle.addEventListener("click", () => {
+    const expanded = elements.overview.classList.toggle("is-expanded");
+    elements.overviewToggle.setAttribute("aria-expanded", String(expanded));
+    elements.overviewToggle.textContent = t(expanded ? "Show less" : "Show more");
+});
 window.addEventListener("scroll", updateHeroScrollBlur, { passive: true });
+window.addEventListener("resize", scheduleOverviewToggleUpdate, { passive: true });
 window.addEventListener("resize", updateHeroScrollBlur);
 elements.watchlist.addEventListener("click", () => {
     if (!movie) {
