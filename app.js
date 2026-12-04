@@ -1972,8 +1972,7 @@ const searchStatus = document.querySelector("#search-status");
 const searchClear = document.querySelector("#search-clear");
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
-// mood, genre, and language filters plus a weekly spotlight. Boots lazily on first
-// visit so home loads cost nothing extra.
+// genre and language filters. Boots lazily on first visit so home loads cost nothing extra.
 const discoverRoot = document.querySelector("#discover-browse");
 const discoverGrid = document.querySelector("#catalog-grid");
 
@@ -2079,116 +2078,6 @@ function createDiscoverCard(media) {
     card.append(posterWrap, info);
 
     return card;
-}
-
-// Remembered so a viewport-class change can swap the spotlight
-// artwork without another TMDB request.
-let spotlightBackdropPath = "";
-let spotlightLogoPath = "";
-
-function updateSpotlightArtwork() {
-    const image = discoverRoot?.querySelector("#spotlight-image");
-    const logo = discoverRoot?.querySelector("#spotlight-logo");
-
-    if (image && spotlightBackdropPath) {
-        image.src = imageUrl(spotlightBackdropPath, backdropSize());
-    }
-
-    if (logo && spotlightLogoPath) {
-        logo.src = imageUrl(spotlightLogoPath, logoSize());
-    }
-}
-
-async function loadDiscoverSpotlight() {
-    const image = discoverRoot.querySelector("#spotlight-image");
-    const meta = discoverRoot.querySelector("#spotlight-meta");
-    const logo = discoverRoot.querySelector("#spotlight-logo");
-    const title = discoverRoot.querySelector("#spotlight-title");
-    const description = discoverRoot.querySelector("#spotlight-description");
-    const rating = discoverRoot.querySelector("#spotlight-rating");
-
-    if (!image || !meta || !title || !description || !rating) {
-        return;
-    }
-
-    try {
-        const data = await tmdb("/trending/all/week", { language: TMDB_LANGUAGE });
-        const pick = (data.results || []).find(media =>
-            ["movie", "tv"].includes(media.media_type) && media.backdrop_path
-        );
-
-        if (!pick) {
-            title.textContent = t("Spotlight unavailable");
-            description.textContent = t("TMDB returned no spotlight pick this week.");
-            return;
-        }
-
-        await loadDiscoverGenreNames();
-
-        const pickTitle = pick.title || pick.name || t("Untitled");
-        const year = (pick.release_date || pick.first_air_date || "").slice(0, 4) || "—";
-        const kind = pick.media_type === "tv" ? "TV" : "MOVIE";
-        const mood = (discoverGenreName(pick.genre_ids?.[0]) || kind).toUpperCase();
-
-        spotlightBackdropPath = pick.backdrop_path;
-        image.src = imageUrl(spotlightBackdropPath, backdropSize());
-        image.alt = "";
-        meta.textContent = t("FEATURED PICK • {year} • {mood}", { year, mood });
-
-        // Text title first so there is always a fallback, then swap in
-        // the TMDB-served logo when one is available.
-        title.textContent = pickTitle;
-        title.hidden = false;
-
-        if (logo) {
-            logo.hidden = true;
-            logo.removeAttribute("src");
-            logo.alt = "";
-            logo.onerror = null;
-        }
-
-        const mediaType = pick.media_type === "tv" ? "tv" : "movie";
-
-        tmdb(`/${mediaType}/${pick.id}`, {
-            language: TMDB_LANGUAGE,
-            append_to_response: "images",
-            include_image_language: "en,null"
-        }).then(details => {
-            const logos = details?.images?.logos || [];
-            const selectedLogo =
-                logos.find(item => item.iso_639_1 === "en") ||
-                logos.find(item => item.iso_639_1 === null) ||
-                logos[0];
-
-            if (selectedLogo?.file_path && logo) {
-                spotlightLogoPath = selectedLogo.file_path;
-                logo.src = imageUrl(spotlightLogoPath, logoSize());
-                logo.alt = t("{title} logo", { title: pickTitle });
-                logo.hidden = false;
-                title.hidden = true;
-
-                logo.onerror = () => {
-                    logo.hidden = true;
-                    title.hidden = false;
-                };
-            }
-        }).catch(() => {
-            // Logo is progressive enhancement; the text title stays.
-        });
-
-        const overview = (pick.overview || "").trim();
-        description.textContent = overview.length > 160
-            ? `${overview.slice(0, 160).trimEnd()}…`
-            : overview || t("No synopsis available yet.");
-
-        const score = Number(pick.vote_average || 0).toFixed(1);
-        rating.textContent = "";
-        rating.append(createStarIcon(), " ", Object.assign(document.createElement("b"), { textContent: score }), " / 10");
-    } catch (error) {
-        console.error("Could not load the discover spotlight:", error);
-        title.textContent = t("Spotlight unavailable");
-        description.textContent = t("Unable to reach TMDB right now.");
-    }
 }
 
 function initDiscoverView() {
@@ -2381,7 +2270,7 @@ function syncMovieBrowseControls() {
     discoverRoot.classList.toggle("is-searching", searching);
     discoverRoot.querySelector("#catalog-heading").textContent = searching
         ? "Search results"
-        : "Browse movies";
+        : "Browse";
     discoverRoot.querySelector("#search-filter-note").hidden = !searching;
     searchStatus.hidden = !searching;
     if (!searching) {
@@ -2773,25 +2662,15 @@ function initFilteredDiscoverView() {
         updateMovieBrowseState({ query: "", page: 1 });
         search.focus();
     });
-    discoverRoot.querySelector("#spotlight-browse").addEventListener("click", () => {
-        updateMovieBrowseState({ query: "", genre: "878", page: 1 });
-    });
-
     window.addEventListener("popstate", restoreMovieBrowseFromUrl);
-    loadDiscoverSpotlight();
     loadMovieBrowseResults();
 }
 
-// Keep artwork in step with the viewport class: crossing the mobile
-// breakpoint in either direction re-renders the active hero and swaps
-// the spotlight artwork so both re-fetch at the right size. Other
-// artwork picks up its size lazily on the next render.
+// Keep the featured artwork in step with the viewport class.
 mobileMedia.addEventListener("change", () => {
     const movie = featuredCache.get(currentFeaturedIndex);
 
     if (movie) {
         renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
     }
-
-    updateSpotlightArtwork();
 });
