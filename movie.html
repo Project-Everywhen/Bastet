@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://image.tmdb.org">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,arrow_drop_down,check,close,error,favorite,home,more_horiz,person,play_arrow,search,settings,star&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,arrow_drop_down,check,close,error,favorite,home,more_horiz,person,play_arrow,search,settings,star,volume_off,volume_up&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="library.css">
@@ -79,14 +79,19 @@
 
     <article id="md-detail" class="md-detail" hidden>
       <header class="md-hero">
+        <button id="md-hero-sound" class="md-back md-hero-sound" type="button" aria-label="Unmute trailer" title="Unmute trailer" hidden>
+          <span class="material-symbols-rounded" aria-hidden="true">volume_off</span>
+        </button>
         <div class="md-hero-visual" aria-hidden="true">
           <img id="md-hero-backdrop" class="md-hero-backdrop" alt="" fetchpriority="high">
+          <div id="md-hero-trailer" class="md-hero-trailer">
+            <div id="md-hero-trailer-player"></div>
+          </div>
           <div class="md-hero-scrim"></div>
         </div>
         <div class="md-hero-copy">
           <h1 id="md-title" class="md-title">
             <img id="md-title-logo" class="md-title-logo" alt="" hidden>
-            <span id="md-title-text"></span>
           </h1>
           <p class="md-meta">
             <span id="md-genres-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-genres" class="md-genres"></span></span>

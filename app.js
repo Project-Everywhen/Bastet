@@ -1005,6 +1005,9 @@ function bindLibraryControls() {
                 renderLibrary();
                 loadContinueWatching();
                 loadTrending();
+                loadPopularMovies();
+                loadPopularSeries();
+                loadTopRatedMovies();
                 loadNewOnStreaming();
 
                 if (discoverRoot && !discoverRoot.hidden) {
@@ -2346,6 +2349,73 @@ async function loadNewOnStreaming() {
     }
 }
 
+async function loadHomeShelf(containerId, endpoint, mediaType, shelfLabel) {
+    const container = document.querySelector(containerId);
+
+    if (!container) {
+        return;
+    }
+
+    container.textContent = t("Loading {shelf}...", { shelf: shelfLabel });
+
+    try {
+        const data = await tmdb(endpoint, {
+            language: TMDB_LANGUAGE,
+            include_adult: "false",
+            page: 1
+        });
+        const titles = (data.results || [])
+            .filter(media => isTitleReleased(media) && media.poster_path)
+            .slice(0, 14)
+            .map(media => ({ ...media, media_type: mediaType }));
+
+        if (titles.length === 0) {
+            container.textContent = t("No {shelf} available.", { shelf: shelfLabel });
+            return;
+        }
+
+        container.replaceChildren();
+
+        titles.forEach((media, index) => {
+            const card = createMediaCard(media);
+
+            card.style.animationDelay = `${index * 35}ms`;
+            container.append(card);
+            fitCardTitle(card);
+        });
+    } catch (error) {
+        console.error(`Could not load ${shelfLabel}:`, error);
+        container.textContent = t("Unable to load {shelf}.", { shelf: shelfLabel });
+    }
+}
+
+function loadPopularMovies() {
+    return loadHomeShelf(
+        "#popular-movies-track",
+        "/movie/popular",
+        "movie",
+        "popular movies"
+    );
+}
+
+function loadPopularSeries() {
+    return loadHomeShelf(
+        "#popular-series-track",
+        "/tv/popular",
+        "tv",
+        "popular series"
+    );
+}
+
+function loadTopRatedMovies() {
+    return loadHomeShelf(
+        "#top-rated-movies-track",
+        "/movie/top_rated",
+        "movie",
+        "top rated movies"
+    );
+}
+
 // Highlight the nav destination matching the URL hash with a filled
 // icon. Defaults to home when the URL lists no known destination.
 function syncNavSelection() {
@@ -2389,6 +2459,9 @@ loadContinueWatching().catch(error => {
 loadTrending().catch(error => {
     console.error("Could not load trending titles:", error);
 });
+loadPopularMovies();
+loadPopularSeries();
+loadTopRatedMovies();
 loadNewOnStreaming().catch(error => {
     console.error("Could not load new streaming titles:", error);
 });
@@ -2588,16 +2661,19 @@ async function loadDiscoverGenreNames() {
 }
 
 function createDiscoverCard(media) {
-    const typeLabel = "Movie";
-    const title = media.title || "Untitled";
-    const detailsUrl = movieDetailsUrl({ id: media.id, mediaType: "movie" });
-    const releaseDate = media.release_date || "";
+    const mediaType = media.media_type === "tv" ? "tv" : "movie";
+    const typeLabel = mediaType === "tv" ? "TV Show" : "Movie";
+    const title = media.title || media.name || "Untitled";
+    const detailsUrl = movieDetailsUrl({ id: media.id, mediaType });
+    const releaseDate = media.release_date || media.first_air_date || "";
     const year = releaseDate.slice(0, 4) || "—";
     const rawRating = Number(media.vote_average);
     const rating = Number.isFinite(rawRating) && rawRating > 0
         ? rawRating.toFixed(1)
         : "Unrated";
-    const genreName = discoverGenreName(media.genre_ids?.[0]) || typeLabel;
+    const genreName = mediaType === "movie"
+        ? discoverGenreName(media.genre_ids?.[0]) || typeLabel
+        : "";
 
     const card = document.createElement("article");
     card.className = "movie-card";
@@ -2639,19 +2715,20 @@ function createDiscoverCard(media) {
     }
 
     const metadata = document.createElement("p");
-    metadata.textContent = `${year} • ${t(typeLabel)} `;
-
-    const genreLabel = document.createElement("span");
-    genreLabel.className = "genre-label";
-    genreLabel.textContent = genreName;
-    metadata.append(genreLabel);
+    metadata.textContent = `${year} • ${t(typeLabel)}${genreName ? " " : ""}`;
+    if (genreName) {
+        const genreLabel = document.createElement("span");
+        genreLabel.className = "genre-label";
+        genreLabel.textContent = genreName;
+        metadata.append(genreLabel);
+    }
 
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
     attachMovieHoverPreview(
         card,
-        { ...media, media_type: "movie" },
+        { ...media, media_type: mediaType },
         detailsUrl
     );
 
@@ -2936,7 +3013,8 @@ function filterAndSortSearchPage(results) {
         }
         if (
             movieBrowseState.year &&
-            !(media.release_date || "").startsWith(`${movieBrowseState.year}-`)
+            !(media.release_date || media.first_air_date || "")
+                .startsWith(`${movieBrowseState.year}-`)
         ) {
             return false;
         }
@@ -2953,11 +3031,12 @@ function filterAndSortSearchPage(results) {
         let rightValue;
 
         if (field === "title") {
-            return (left.title || "").localeCompare(right.title || "") * multiplier;
+            return (left.title || left.name || "")
+                .localeCompare(right.title || right.name || "") * multiplier;
         }
         if (field === "primary_release_date") {
-            leftValue = left.release_date || "";
-            rightValue = right.release_date || "";
+            leftValue = left.release_date || left.first_air_date || "";
+            rightValue = right.release_date || right.first_air_date || "";
         } else {
             leftValue = Number(left[field]) || 0;
             rightValue = Number(right[field]) || 0;
@@ -3083,9 +3162,10 @@ async function loadMovieBrowseResults() {
         });
 
         grid.setAttribute("aria-busy", "false");
+        const contentLabel = results.length === 1 ? "content item" : "content items";
         count.textContent = movieBrowseState.query
-            ? `${results.length} matches on this page`
-            : `${results.length} ${results.length === 1 ? "movie" : "movies"}`;
+            ? `${results.length} matching ${contentLabel} on this page`
+            : `${results.length} ${contentLabel}`;
         updateMoviePagination(totalPages);
         empty.hidden = results.length !== 0;
         discoverRoot.querySelector("#empty-state-title").textContent =
