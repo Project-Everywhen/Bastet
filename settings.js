@@ -32,7 +32,8 @@ const SWITCH_FIELDS = [
     "recommendations",
     "viewingHistory",
     "productUpdates",
-    "emailRecommendations"
+    "emailRecommendations",
+    "showUnreleasedContent"
 ];
 
 const SELECT_FIELDS = [

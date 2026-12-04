@@ -1,12 +1,18 @@
 import { TMDB_LANGUAGE, WATCH_REGION } from "./config.js";
 import {
     addToWatchlist,
+    getPreferences,
     getWatchlist,
     removeFromWatchlist,
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
-import { imageUrl, tmdb } from "./tmdb.js";
+import {
+    filterReleasedTitles,
+    imageUrl,
+    isTitleReleased,
+    tmdb
+} from "./tmdb.js";
 import { applyStoredPreferences } from "./page-preferences.js";
 import { initializeSidebarNavigation } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
@@ -72,6 +78,7 @@ let movie = null;
 let videos = [];
 let heroBlurFrame = 0;
 let overviewResizeFrame = 0;
+let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
 
 applyStoredPreferences();
 initializeSidebarNavigation();
@@ -589,7 +596,7 @@ function createRecommendationCard(item) {
 
 function renderRecommendations(items) {
     const seen = new Set([`${mediaType}:${mediaId}`]);
-    const recommendations = (items || []).filter(item => {
+    const recommendations = filterReleasedTitles(items || []).filter(item => {
         if (!item?.id || !item.poster_path) {
             return false;
         }
@@ -696,6 +703,10 @@ async function loadDetails() {
         if (!details || Number(details.id) !== mediaId) {
             throw new Error(t("TMDB returned an invalid title response."));
         }
+        if (!isTitleReleased(details)) {
+            showError(t("This unreleased title is hidden by your account preferences."), false);
+            return;
+        }
         renderDetails(details);
     } catch (error) {
         console.error("Could not load title details:", error);
@@ -756,7 +767,16 @@ window.addEventListener(STORAGE_CHANGE_EVENT, event => {
     }
 
     if (event.detail?.collection === "preferences" && event.detail.source === "storage") {
+        const nextShowUnreleasedContent =
+            event.detail.items?.showUnreleasedContent !== false;
+        const changed = nextShowUnreleasedContent !== showUnreleasedContent;
+        showUnreleasedContent = nextShowUnreleasedContent;
         applyStoredPreferences();
+
+        if (changed) {
+            loadDetails();
+            return;
+        }
         if (movie) {
             document.title = `${mediaTitle(movie)} — Bastet`;
         }

@@ -1,8 +1,8 @@
 import { TMDB_LANGUAGE } from "./config.js";
 import { getLanguage, t } from "./localization.js";
-import { STORAGE_CHANGE_EVENT } from "./storage.js";
+import { getPreferences, STORAGE_CHANGE_EVENT } from "./storage.js";
 import { applyStoredPreferences } from "./page-preferences.js";
-import { imageUrl, tmdb } from "./tmdb.js";
+import { filterReleasedTitles, imageUrl, tmdb } from "./tmdb.js";
 
 const params = new URLSearchParams(window.location.search);
 const personId = Number(params.get("id"));
@@ -31,6 +31,7 @@ const elements = {
 };
 
 let person = null;
+let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
 
 applyStoredPreferences();
 
@@ -130,7 +131,7 @@ function collectCredits(personDetails) {
         }
     }
 
-    return [...uniqueCredits.values()];
+    return filterReleasedTitles([...uniqueCredits.values()]);
 }
 
 function creditUrl(credit) {
@@ -303,9 +304,14 @@ elements.retry.addEventListener("click", loadPerson);
 
 window.addEventListener(STORAGE_CHANGE_EVENT, event => {
     if (event.detail?.collection === "preferences" && event.detail.source === "storage") {
+        const nextShowUnreleasedContent =
+            event.detail.items?.showUnreleasedContent !== false;
+        const changed = nextShowUnreleasedContent !== showUnreleasedContent;
+        showUnreleasedContent = nextShowUnreleasedContent;
         applyStoredPreferences();
-        if (person) {
-            document.title = `${person.name || t("Unknown person")} — Bastet`;
+
+        if (changed) {
+            loadPerson();
         }
     }
 });

@@ -1,8 +1,8 @@
 import { TMDB_LANGUAGE } from "./config.js";
 import { getLanguage, t } from "./localization.js";
-import { STORAGE_CHANGE_EVENT } from "./storage.js";
+import { getPreferences, STORAGE_CHANGE_EVENT } from "./storage.js";
 import { applyStoredPreferences } from "./page-preferences.js";
-import { imageUrl, tmdb } from "./tmdb.js";
+import { filterReleasedTitles, imageUrl, tmdb } from "./tmdb.js";
 import { initializeSidebarNavigation } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
 
@@ -34,6 +34,7 @@ const elements = {
 };
 
 let company = null;
+let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
 
 applyStoredPreferences();
 initializeSidebarNavigation();
@@ -124,7 +125,8 @@ function createMovieCard(movie) {
 
 function renderMovieRow(target, emptyState, data, emptyMessage) {
     const movies = Array.isArray(data?.results)
-        ? data.results.filter(movie => Number.isSafeInteger(Number(movie?.id)) && Number(movie.id) > 0)
+        ? filterReleasedTitles(data.results)
+            .filter(movie => Number.isSafeInteger(Number(movie?.id)) && Number(movie.id) > 0)
         : [];
 
     target.replaceChildren(...movies.slice(0, 20).map(createMovieCard));
@@ -243,9 +245,14 @@ elements.retry.addEventListener("click", loadProduction);
 
 window.addEventListener(STORAGE_CHANGE_EVENT, event => {
     if (event.detail?.collection === "preferences" && event.detail.source === "storage") {
+        const nextShowUnreleasedContent =
+            event.detail.items?.showUnreleasedContent !== false;
+        const changed = nextShowUnreleasedContent !== showUnreleasedContent;
+        showUnreleasedContent = nextShowUnreleasedContent;
         applyStoredPreferences();
-        if (company) {
-            document.title = `${company.name || t("Unknown company")} — Bastet`;
+
+        if (changed) {
+            loadProduction();
         }
     }
 });

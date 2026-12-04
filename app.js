@@ -9,12 +9,18 @@ import {
     clearHistory,
     getHistory,
     getWatchlist,
+    getPreferences,
     isInWatchlist,
     removeFromWatchlist,
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
-import { imageUrl, tmdb } from "./tmdb.js";
+import {
+    filterReleasedTitles,
+    imageUrl,
+    isTitleReleased,
+    tmdb
+} from "./tmdb.js";
 import { enhanceFilterSelect } from "./filter-select.js";
 import {
     initializeSidebarNavigation,
@@ -54,6 +60,7 @@ function logoSize() {
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
+let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
 
 // Session caches: details JSON stays in memory, while images are warmed
 // into the browser HTTP cache (TMDB's CDN already serves long-lived cache
@@ -344,8 +351,9 @@ function syncLibraryCards(records, collection) {
         return;
     }
 
+    const visibleRecords = filterReleasedTitles(records);
     const recordsByKey = new Map(
-        records.map(record => [`${record.mediaType}:${record.id}`, record])
+        visibleRecords.map(record => [`${record.mediaType}:${record.id}`, record])
     );
     const existingCards = new Map(
         [...grid.children]
@@ -360,7 +368,7 @@ function syncLibraryCards(records, collection) {
         }
     });
 
-    records.forEach((record, index) => {
+    visibleRecords.forEach((record, index) => {
         const key = `${record.mediaType}:${record.id}`;
         let card = existingCards.get(key);
 
@@ -378,20 +386,22 @@ function syncLibraryCards(records, collection) {
 }
 
 function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()) {
+    const visibleWatchlist = filterReleasedTitles(watchlist);
+    const visibleHistory = filterReleasedTitles(history);
     const watchlistCount = document.querySelector("#library-watchlist-count");
     const historyCount = document.querySelector("#library-history-count");
     const clearHistoryButton = document.querySelector("#library-clear-history");
     const activeCount = activeLibraryCollection === "history"
-        ? history.length
-        : watchlist.length;
+        ? visibleHistory.length
+        : visibleWatchlist.length;
     const grid = document.querySelector("#library-grid");
 
     if (watchlistCount) {
-        watchlistCount.textContent = String(watchlist.length);
+        watchlistCount.textContent = String(visibleWatchlist.length);
     }
 
     if (historyCount) {
-        historyCount.textContent = String(history.length);
+        historyCount.textContent = String(visibleHistory.length);
     }
 
     document.querySelectorAll("[data-library-collection]").forEach(button => {
@@ -402,18 +412,41 @@ function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()
 
     if (clearHistoryButton) {
         clearHistoryButton.hidden =
-            activeLibraryCollection !== "history" || history.length === 0;
-        clearHistoryButton.disabled = history.length === 0;
+            activeLibraryCollection !== "history" || visibleHistory.length === 0;
+        clearHistoryButton.disabled = visibleHistory.length === 0;
     }
 
     if (grid) {
         grid.hidden = activeCount === 0;
     }
 
-    document.querySelector("#library-empty-watchlist").hidden =
-        activeLibraryCollection !== "watchlist" || watchlist.length > 0;
-    document.querySelector("#library-empty-history").hidden =
-        activeLibraryCollection !== "history" || history.length > 0;
+    const watchlistEmpty = document.querySelector("#library-empty-watchlist");
+    const historyEmpty = document.querySelector("#library-empty-history");
+    const watchlistTitlesHidden =
+        watchlist.length > 0 && visibleWatchlist.length === 0;
+    const historyTitlesHidden =
+        history.length > 0 && visibleHistory.length === 0;
+
+    watchlistEmpty.querySelector("h3").textContent = t(
+        watchlistTitlesHidden ? "Titles hidden by your preference" : "Nothing saved yet"
+    );
+    watchlistEmpty.querySelector("p").textContent = t(
+        watchlistTitlesHidden
+            ? "Turn on Show unreleased content in Account preferences to view these titles."
+            : "Save a movie or series with the heart button and it will be waiting here."
+    );
+    historyEmpty.querySelector("h3").textContent = t(
+        historyTitlesHidden ? "Titles hidden by your preference" : "No viewing history"
+    );
+    historyEmpty.querySelector("p").textContent = t(
+        historyTitlesHidden
+            ? "Turn on Show unreleased content in Account preferences to view these titles."
+            : "Your recent viewing activity will appear here when playback history is available."
+    );
+    watchlistEmpty.hidden =
+        activeLibraryCollection !== "watchlist" || visibleWatchlist.length > 0;
+    historyEmpty.hidden =
+        activeLibraryCollection !== "history" || visibleHistory.length > 0;
 }
 
 function bindLibraryControls() {
@@ -471,6 +504,27 @@ function bindLibraryControls() {
 
     window.addEventListener(STORAGE_CHANGE_EVENT, event => {
         const collection = event.detail?.collection;
+
+        if (collection === "preferences") {
+            const nextShowUnreleasedContent =
+                event.detail.items?.showUnreleasedContent !== false;
+
+            if (nextShowUnreleasedContent !== showUnreleasedContent) {
+                showUnreleasedContent = nextShowUnreleasedContent;
+                renderLibrary();
+                loadContinueWatching();
+                loadTrending();
+                loadNewOnStreaming();
+
+                if (discoverRoot && !discoverRoot.hidden) {
+                    loadMovieBrowseResults();
+                }
+
+                showFeaturedMovie(currentFeaturedIndex);
+            }
+
+            return;
+        }
 
         if (!["watchlist", "history"].includes(collection)) {
             return;
@@ -1185,9 +1239,13 @@ async function showFeaturedMovie(index) {
         return false;
     }
 
-    const nextIndex =
+    let nextIndex =
         (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
-    if (nextIndex === currentFeaturedIndex && currentFeaturedRef) {
+    if (
+        nextIndex === currentFeaturedIndex &&
+        currentFeaturedRef &&
+        isTitleReleased(currentFeaturedRef)
+    ) {
         return true;
     }
 
@@ -1224,7 +1282,28 @@ async function showFeaturedMovie(index) {
     let outgoingCopy = null;
 
     try {
-        const movie = await getFeaturedDetails(nextIndex);
+        let movie = null;
+
+        for (let offset = 0; offset < FEATURED_MOVIES.length; offset += 1) {
+            const candidateIndex =
+                (nextIndex + offset * direction + FEATURED_MOVIES.length) %
+                FEATURED_MOVIES.length;
+            const candidate = await getFeaturedDetails(candidateIndex);
+
+            if (isTitleReleased(candidate)) {
+                nextIndex = candidateIndex;
+                movie = candidate;
+                break;
+            }
+        }
+
+        if (!movie) {
+            heroElement.hidden = true;
+            currentFeaturedRef = null;
+            return false;
+        }
+
+        heroElement.hidden = false;
 
         if (!reduceMotion) {
             const nextBackdrop = movie.backdrop_path
@@ -1649,7 +1728,9 @@ async function loadContinueWatching() {
             })
         );
 
-        const validItems = results.filter(Boolean);
+        const validItems = results.filter(result =>
+            result && isTitleReleased(result.media)
+        );
 
         if (validItems.length === 0) {
             container.textContent = t("No Continue Watching titles available.");
@@ -1703,6 +1784,7 @@ async function loadTrending() {
 
         const trendingItems = (data.results || [])
             .filter(media =>
+                isTitleReleased(media) &&
                 ["movie", "tv"].includes(media.media_type) &&
                 media.poster_path
             )
@@ -1752,7 +1834,7 @@ async function loadNewOnStreaming() {
         });
 
         const newItems = (data.results || [])
-            .filter(media => media.poster_path)
+            .filter(media => isTitleReleased(media) && media.poster_path)
             .map(media => ({ ...media, media_type: "movie" }))
             .slice(0, 14);
 
@@ -2343,7 +2425,7 @@ function updateMoviePagination(totalPages) {
 }
 
 function filterAndSortSearchPage(results) {
-    const matching = results.filter(media => {
+    const matching = filterReleasedTitles(results).filter(media => {
         if (
             movieBrowseState.genre &&
             !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
@@ -2456,6 +2538,10 @@ async function loadMovieBrowseResults() {
         } else {
             endpoint = "/discover/movie";
             params.sort_by = movieBrowseState.sort;
+            if (!showUnreleasedContent) {
+                params["primary_release_date.lte"] =
+                    new Date().toISOString().slice(0, 10);
+            }
             if (movieBrowseState.genre) {
                 params.with_genres = movieBrowseState.genre;
             }
@@ -2489,7 +2575,7 @@ async function loadMovieBrowseResults() {
             return;
         }
 
-        const pageResults = Array.isArray(data.results) ? data.results : [];
+        const pageResults = filterReleasedTitles(data.results);
         const results = movieBrowseState.query
             ? filterAndSortSearchPage(pageResults)
             : pageResults;
