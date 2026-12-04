@@ -142,11 +142,6 @@
   margin-right: 6px;
   font-size: 19px;
   line-height: 1;
-  font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 20;
-}
-#md-watchlist[aria-pressed="true"] .material-symbols-rounded {
-  color: var(--active-icon-accent);
-  font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20;
 }
 
 .md-detail[hidden],
