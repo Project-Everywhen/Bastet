@@ -29,6 +29,8 @@ export const FEATURED_MOVIES = [
 ];
 ```
 
+Featured artwork crossfades over 550ms while the old and new hero copy move subtly in opposite directions. Incoming artwork matches the current scroll-parallax scale and offset so it does not pop when the transition ends. The incoming title, metadata, description, and actions enter with a short stagger. The hero scrim stays anchored to the banner while its artwork shifts with page scroll, preserving the bottom fade. Pointer/touch drags move the copy and shift artwork only within its existing parallax overscan, preventing blank edges without zooming; carousel dots stay anchored. Reduced-motion preferences disable slide and snap animations.
+
 The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback progress yet; it will later come from Bastet's API/database.
 
 ## How the image loading works
