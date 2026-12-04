@@ -25,6 +25,8 @@ const elements = {
     backdrop: document.querySelector("#md-backdrop-blur"),
     heroBackdrop: document.querySelector("#md-hero-backdrop"),
     title: document.querySelector("#md-title"),
+    titleLogo: document.querySelector("#md-title-logo"),
+    titleText: document.querySelector("#md-title-text"),
     year: document.querySelector("#md-year"),
     runtimeWrap: document.querySelector("#md-runtime-wrap"),
     runtime: document.querySelector("#md-runtime"),
@@ -202,6 +204,62 @@ function setBackdrop(path) {
     elements.heroBackdrop.onerror = () => {
         elements.heroBackdrop.hidden = true;
     };
+}
+
+function selectTitleLogo(logos) {
+    const candidates = Array.isArray(logos)
+        ? logos.filter(logo =>
+            logo &&
+            typeof logo.file_path === "string" &&
+            logo.file_path.startsWith("/")
+        )
+        : [];
+
+    const languageRank = language => {
+        if (language === getLanguage()) {
+            return 0;
+        }
+        if (language === "en") {
+            return 1;
+        }
+        return language === null ? 2 : 3;
+    };
+
+    return candidates.sort((left, right) => {
+        const rankDifference = languageRank(left.iso_639_1) - languageRank(right.iso_639_1);
+        if (rankDifference) {
+            return rankDifference;
+        }
+
+        const ratingDifference = (right.vote_average || 0) - (left.vote_average || 0);
+        return ratingDifference || (right.vote_count || 0) - (left.vote_count || 0);
+    })[0] || null;
+}
+
+function renderHeroTitle(details, title) {
+    elements.title.setAttribute("aria-label", title);
+    elements.titleText.textContent = title;
+    elements.titleText.hidden = false;
+    elements.titleLogo.hidden = true;
+    elements.titleLogo.removeAttribute("src");
+    elements.titleLogo.alt = "";
+
+    const logo = selectTitleLogo(details.images?.logos);
+    const logoUrl = logo && imageUrl(logo.file_path, "w500");
+
+    if (!logoUrl) {
+        return;
+    }
+
+    elements.titleLogo.onload = () => {
+        elements.titleLogo.hidden = false;
+        elements.titleText.hidden = true;
+    };
+    elements.titleLogo.onerror = () => {
+        elements.titleLogo.hidden = true;
+        elements.titleText.hidden = false;
+    };
+    elements.titleLogo.src = logoUrl;
 }
 
 function setWatchlistState() {
@@ -483,7 +541,7 @@ function renderDetails(details) {
         : formatRuntime(details.episode_run_time?.[0]);
 
     document.title = `${title} — Bastet`;
-    elements.title.textContent = title;
+    renderHeroTitle(details, title);
     elements.year.textContent = releaseDate.slice(0, 4);
     elements.runtime.textContent = runtime;
     elements.runtimeWrap.hidden = !runtime;
@@ -547,7 +605,8 @@ async function loadDetails() {
     try {
         const details = await tmdb(`/${mediaType}/${mediaId}`, {
             language: TMDB_LANGUAGE,
-            append_to_response: "credits,videos,recommendations,release_dates,content_ratings"
+            append_to_response: "images,credits,videos,recommendations,release_dates,content_ratings",
+            include_image_language: [...new Set([getLanguage(), "en", "null"])].join(",")
         });
         if (!details || Number(details.id) !== mediaId) {
             throw new Error(t("TMDB returned an invalid title response."));

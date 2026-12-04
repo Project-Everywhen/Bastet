@@ -177,6 +177,15 @@
   line-height: .96;
   overflow-wrap: anywhere;
 }
+.md-title-logo {
+  display: block;
+  width: min(100%, 560px);
+  height: clamp(72px, 12vw, 132px);
+  object-fit: contain;
+  object-position: left center;
+}
+.md-title-logo[hidden] { display: none; }
+.md-title-text[hidden] { display: none; }
 
 .md-meta {
   display: flex;
