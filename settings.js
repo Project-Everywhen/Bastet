@@ -78,6 +78,11 @@ const hexError = document.querySelector("#sp-theme-hex-error");
 let recentThemeColors = [...DEFAULT_RECENT_THEMES];
 let draftColor = DEFAULT_CUSTOM_THEME;
 let previousTheme = DEFAULT_THEME;
+let savedThemePreferences = {
+    theme: DEFAULT_THEME,
+    customTheme: DEFAULT_CUSTOM_THEME
+};
+let wasOnSettingsRoute = window.location.hash === "#settings";
 let themeDialogOpened = false;
 let bodyOverflowBeforeDialog = "";
 let bodyPaddingBeforeDialog = "";
@@ -410,6 +415,29 @@ function applyTheme(theme) {
     document.documentElement.dataset.theme = nextTheme;
 }
 
+// Theme choices preview immediately, but only Save changes persists them.
+// Restore the last saved appearance when leaving Settings so an abandoned
+// preview does not follow the user to Home or another route.
+function restoreSavedTheme() {
+    const theme = THEME_VALUES.includes(savedThemePreferences.theme)
+        ? savedThemePreferences.theme
+        : DEFAULT_THEME;
+    const customTheme =
+        normalizeThemeColor(savedThemePreferences.customTheme) || DEFAULT_CUSTOM_THEME;
+    const themeInput = settingsForm?.querySelector(
+        `input[name="theme"][value="${theme}"]`
+    );
+
+    if (themeInput) {
+        themeInput.checked = true;
+    }
+
+    previousTheme = theme;
+    draftColor = customTheme;
+    applyCustomTheme(customTheme);
+    applyTheme(theme);
+}
+
 function updateSliderLabels(hsb) {
     if (hueValue) {
         hueValue.textContent = `${hsb.h}°`;
@@ -621,6 +649,20 @@ function closeThemeDialog() {
     restorePageScroll();
 }
 
+// Leaving Settings discards an unsaved theme preview. Other unsaved form
+// values keep their current in-page draft behaviour.
+function handleThemeRouteChange() {
+    closeThemeDialog();
+
+    const onSettingsRoute = window.location.hash === "#settings";
+
+    if (wasOnSettingsRoute && !onSettingsRoute) {
+        restoreSavedTheme();
+    }
+
+    wasOnSettingsRoute = onSettingsRoute;
+}
+
 // Saving the dialog only applies the accent to the form and the page.
 // The main Save changes button still owns localStorage persistence.
 function saveThemeFromDialog() {
@@ -673,6 +715,11 @@ function savePreferences() {
         );
         return;
     }
+
+    savedThemePreferences = {
+        theme: preferences.theme,
+        customTheme: preferences.customTheme
+    };
 
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
@@ -789,9 +836,9 @@ if (themeDialog) {
     });
 
     themeDialog.addEventListener("close", restorePageScroll);
-
-    window.addEventListener("hashchange", closeThemeDialog);
 }
+
+window.addEventListener("hashchange", handleThemeRouteChange);
 
 // Profile placeholders honestly report that they are prototype-only.
 document.querySelectorAll("[data-demo-message]").forEach(button => {
@@ -806,6 +853,11 @@ const storedPreferences = readStoredPreferences();
 const initialPreferences = storedPreferences || defaultPreferences;
 
 if (initialPreferences) {
+    savedThemePreferences = {
+        theme: initialPreferences.theme,
+        customTheme: initialPreferences.customTheme
+    };
+
     applyPreferencesToForm(initialPreferences);
     applyCustomTheme(initialPreferences.customTheme);
     applyTheme(initialPreferences.theme);
