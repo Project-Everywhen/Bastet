@@ -445,7 +445,8 @@ html[data-theme="white"] .brand-mark span.brand-logo {
 }
 
 .search-bar:focus-within {
-    border-color: var(--line-frost-strong);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
 }
 
 .search-bar .material-symbols-rounded {
@@ -465,6 +466,7 @@ html[data-theme="white"] .brand-mark span.brand-logo {
     font: inherit;
     font-size: 16px;
     color: inherit;
+    caret-color: var(--accent);
 }
 
 #search-input::placeholder {
@@ -497,12 +499,6 @@ html[data-theme="white"] .brand-mark span.brand-logo {
 
 .search-clear:hover {
     background: var(--control-frost-hover);
-}
-
-.search-status {
-    margin: 12px 24px 16px;
-    color: var(--text-muted);
-    font-size: 13px;
 }
 
 .search-grid {
@@ -1402,8 +1398,14 @@ h1 {
        outer pill's radius. */
     .nav-icons a[aria-current="page"],
     .nav-icons-bottom a[aria-current="page"] {
-        background: var(--control-frost-hover);
+        background: color-mix(in srgb, var(--accent) 20%, var(--surface-control));
         border-radius: 28px;
+        color: var(--accent);
+    }
+
+    .nav-icons a[aria-current="page"] .material-symbols-rounded,
+    .nav-icons-bottom a[aria-current="page"] .material-symbols-rounded {
+        color: var(--accent);
     }
 
     /* Settings lives inside Profile on mobile. */
@@ -1574,10 +1576,6 @@ h1 {
 
     .page-header {
         padding: 20px 16px 16px;
-    }
-
-    .search-status {
-        margin: 12px 16px 16px;
     }
 
     .search-grid {

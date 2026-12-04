@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080909">
+  <meta name="description" content="Sign in or create a Bastet account.">
+  <link rel="icon" type="image/x-icon" href="assets/images/bastet-logo.svg">
+  <title>Authentication — Bastet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=close,visibility,visibility_off&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+  <link rel="stylesheet" href="styles.css?v=2.9">
+  <link rel="stylesheet" href="authentication.css?v=1.4">
+  <script type="module" src="authentication.js?v=1.1"></script>
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <dialog
+      class="login-dialog"
+      id="login-dialog"
+      aria-labelledby="login-title"
+    >
+      <section class="login-card">
+        <header class="login-header">
+          <a class="login-brand" href="index.html" aria-label="Bastet home">
+            <span class="brand-logo login-brand-logo" aria-hidden="true"></span>
+          </a>
+          <a
+            class="login-close"
+            href="index.html"
+            aria-label="Close authentication and return to Bastet"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+          </a>
+        </header>
+
+        <div class="login-content">
+          <p class="login-eyebrow" id="login-eyebrow">WELCOME BACK</p>
+          <h1 id="login-title">Sign in</h1>
+
+          <form class="login-form" id="login-form" novalidate>
+            <div class="login-field">
+              <label for="login-email">Email</label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autocomplete="username"
+                placeholder="you@example.com"
+                required
+                autofocus
+                aria-describedby="login-email-error"
+                aria-invalid="false"
+              >
+              <p class="login-field-error" id="login-email-error" hidden></p>
+            </div>
+
+            <div class="login-field">
+              <label for="login-password">Password</label>
+              <div class="login-password-control">
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  required
+                  aria-describedby="login-password-error"
+                  aria-invalid="false"
+                >
+                <button
+                  class="login-password-toggle"
+                  type="button"
+                  data-password-target="login-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p class="login-field-error" id="login-password-error" hidden></p>
+            </div>
+
+            <div class="login-field" id="login-confirm-field" hidden>
+              <label for="login-confirm-password">Confirm password</label>
+              <div class="login-password-control">
+                <input
+                  id="login-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Re-enter your password"
+                  aria-describedby="login-confirm-password-error"
+                  aria-invalid="false"
+                >
+                <button
+                  class="login-password-toggle"
+                  type="button"
+                  data-password-target="login-confirm-password"
+                  aria-label="Show confirm password"
+                  aria-pressed="false"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p class="login-field-error" id="login-confirm-password-error" hidden></p>
+            </div>
+
+            <p class="login-feedback" id="login-feedback" role="status" aria-live="polite" hidden></p>
+
+            <button class="login-submit" id="login-submit" type="submit">Sign in</button>
+          </form>
+
+          <p class="login-footnote">
+            Authentication is not configured in this prototype. Your credentials are not sent or saved.
+          </p>
+          <p class="login-mode-switch">
+            <span id="login-mode-prompt">New to Bastet?</span>
+            <button class="login-mode-toggle" id="login-mode-toggle" type="button">Sign up</button>
+          </p>
+        </div>
+      </section>
+    </dialog>
+  </main>
+</body>
+</html>

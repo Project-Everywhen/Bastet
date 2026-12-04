@@ -9,6 +9,7 @@ import {
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { setLanguage, t } from "./localization.js";
+import { enhanceFilterSelect } from "./filter-select.js";
 
 const DEFAULT_THEME = "white";
 const DEFAULT_CUSTOM_THEME = "#ff4d8d";
@@ -31,7 +32,8 @@ const SWITCH_FIELDS = [
     "recommendations",
     "viewingHistory",
     "productUpdates",
-    "emailRecommendations"
+    "emailRecommendations",
+    "showUnreleasedContent"
 ];
 
 const SELECT_FIELDS = [
@@ -59,6 +61,7 @@ const MAX_RECENT_THEMES = DEFAULT_RECENT_THEMES.length;
 const TOAST_EVENT = "bastet:toast";
 
 const settingsForm = document.querySelector("#sp-settings-form");
+const preferenceSelectSyncers = new Map();
 const customThemeInput = settingsForm?.elements.customTheme || null;
 const customThemeChoice = settingsForm?.querySelector('.sp-theme-choice[data-swatch="custom"]') || null;
 const themeDialog = document.querySelector("#sp-theme-dialog");
@@ -106,7 +109,6 @@ function parseHexColor(value) {
 }
 
 // Capture the markup defaults before any stored preference is applied.
-// Reset restores this snapshot, so the HTML stays the single source of truth.
 function readFormPreferences() {
     if (!settingsForm) {
         return null;
@@ -231,6 +233,7 @@ function applyPreferencesToForm(preferences) {
 
         if (control && isValidSelectValue(name, preferences[name])) {
             control.value = preferences[name];
+            preferenceSelectSyncers.get(control)?.();
         }
     });
 }
@@ -624,8 +627,7 @@ function closeThemeDialog() {
     restorePageScroll();
 }
 
-// Saving the dialog only applies the accent to the form and the page.
-// The main Save changes button still owns localStorage persistence.
+// Applying a custom color updates the form, recent colors and stored preferences.
 function saveThemeFromDialog() {
     const parsed = parseHexColor(hexInput?.value || "");
 
@@ -647,7 +649,7 @@ function saveThemeFromDialog() {
 
     applyTheme("custom");
     addRecentThemeColor(accent);
-    clearAnnouncement();
+    savePreferences();
     closeThemeDialog();
 }
 
@@ -663,7 +665,7 @@ function clearAnnouncement() {
     }));
 }
 
-function savePreferences() {
+function savePreferences({ announceSuccess = false } = {}) {
     const preferences = readFormPreferences();
 
     if (!preferences) {
@@ -680,37 +682,26 @@ function savePreferences() {
     applyCustomTheme(preferences.customTheme);
     applyTheme(preferences.theme);
     setLanguage(preferences.language);
-    announce(t("Preferences saved on this device."));
-}
-
-function resetPreferences() {
-    if (!defaultPreferences) {
-        return;
+    if (announceSuccess) {
+        announce(t("Preferences saved on this device."));
     }
-
-    applyPreferencesToForm(defaultPreferences);
-    applyCustomTheme(defaultPreferences.customTheme);
-    applyTheme(defaultPreferences.theme);
-    setLanguage(defaultPreferences.language);
-    announce(t("Defaults restored. Select Save changes to keep them."));
 }
 
 if (settingsForm) {
+    settingsForm.querySelectorAll(".sp-field-grid select").forEach(select => {
+        preferenceSelectSyncers.set(select, enhanceFilterSelect(select));
+    });
+
     settingsForm.addEventListener("submit", event => {
         event.preventDefault();
         savePreferences();
     });
 
-    settingsForm.addEventListener("reset", event => {
-        event.preventDefault();
-        resetPreferences();
-    });
-
     settingsForm.addEventListener("change", event => {
-        // Clear saved feedback as soon as the user edits the form again.
         clearAnnouncement();
 
         if (!event.target.matches('input[name="theme"]')) {
+            savePreferences();
             return;
         }
 
@@ -731,6 +722,7 @@ if (settingsForm) {
 
         previousTheme = event.target.value;
         applyTheme(event.target.value);
+        savePreferences();
     });
 
     customThemeChoice?.addEventListener("click", event => {

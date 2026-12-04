@@ -9,12 +9,19 @@ import {
     clearHistory,
     getHistory,
     getWatchlist,
+    getPreferences,
     isInWatchlist,
     removeFromWatchlist,
     STORAGE_CHANGE_EVENT
 } from "./storage.js";
 import { getLanguage, t } from "./localization.js";
-import { imageUrl, tmdb } from "./tmdb.js";
+import {
+    filterReleasedTitles,
+    imageUrl,
+    isTitleReleased,
+    tmdb
+} from "./tmdb.js";
+import { enhanceFilterSelect } from "./filter-select.js";
 import {
     initializeSidebarNavigation,
     resetSidebarNavigation
@@ -41,6 +48,11 @@ const DISCOVER_POSTER_SIZE = "w500";
 // swaps classes without a reload; the listener at the bottom of the
 // file re-renders on-screen artwork to match.
 const mobileMedia = window.matchMedia("(max-width: 640px)");
+const hoverPreviewMedia = window.matchMedia(
+    "(hover: hover) and (pointer: fine) and (min-width: 641px)"
+);
+const HOVER_PREVIEW_DELAY = 3000;
+const movieHoverPreviewLogoCache = new Map();
 
 function backdropSize() {
     return mobileMedia.matches ? MOBILE_BACKDROP_SIZE : BACKDROP_SIZE;
@@ -53,6 +65,16 @@ function logoSize() {
 let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
+let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
+let movieHoverPreview = null;
+let movieHoverPreviewTimer = 0;
+let movieHoverPreviewCloseTimer = 0;
+let movieHoverPreviewTarget = null;
+let movieHoverPreviewTargetState = null;
+let movieHoverPreviewData = null;
+let movieHoverPreviewPointerInside = false;
+let movieHoverPreviewFocusInside = false;
+let pendingMovieHoverPreviewCard = null;
 
 // Session caches: details JSON stays in memory, while images are warmed
 // into the browser HTTP cache (TMDB's CDN already serves long-lived cache
@@ -193,6 +215,483 @@ function toStoredMedia(media) {
         overview: media?.overview
     };
 }
+
+function selectMovieHoverPreviewLogo(logos) {
+    const candidates = Array.isArray(logos)
+        ? logos.filter(logo =>
+            logo &&
+            typeof logo.file_path === "string" &&
+            logo.file_path.startsWith("/")
+        )
+        : [];
+    const languageRank = language => {
+        if (language === getLanguage()) {
+            return 0;
+        }
+        if (language === "en") {
+            return 1;
+        }
+        return language === null ? 2 : 3;
+    };
+
+    return candidates.sort((left, right) => {
+        const rankDifference =
+            languageRank(left.iso_639_1) - languageRank(right.iso_639_1);
+        if (rankDifference) {
+            return rankDifference;
+        }
+
+        const ratingDifference = (right.vote_average || 0) -
+            (left.vote_average || 0);
+        return ratingDifference ||
+            (right.vote_count || 0) - (left.vote_count || 0);
+    })[0] || null;
+}
+
+function getMovieHoverPreviewLogo(media) {
+    const mediaType = media.mediaType || media.media_type || media.type;
+    const id = Number(media.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0 ||
+        !["movie", "tv"].includes(mediaType)) {
+        return Promise.resolve("");
+    }
+
+    const cacheKey = `${mediaType}:${id}`;
+    if (movieHoverPreviewLogoCache.has(cacheKey)) {
+        return movieHoverPreviewLogoCache.get(cacheKey);
+    }
+
+    const request = tmdb(`/${mediaType}/${id}`, {
+        language: TMDB_LANGUAGE,
+        append_to_response: "images",
+        include_image_language: [...new Set([getLanguage(), "en", "null"])].join(",")
+    }).then(details =>
+        selectMovieHoverPreviewLogo(details?.images?.logos)?.file_path || ""
+    ).catch(error => {
+        movieHoverPreviewLogoCache.delete(cacheKey);
+        console.error(
+            `Could not load title logo for ${mediaType} ${id}:`,
+            error
+        );
+        return "";
+    });
+
+    movieHoverPreviewLogoCache.set(cacheKey, request);
+    return request;
+}
+
+function cancelPendingMovieHoverPreview(card = null) {
+    if (card && pendingMovieHoverPreviewCard !== card) {
+        return;
+    }
+
+    window.clearTimeout(movieHoverPreviewTimer);
+    movieHoverPreviewTimer = 0;
+    pendingMovieHoverPreviewCard = null;
+}
+
+function setMovieHoverPreviewExpanded(card, expanded) {
+    card?.querySelectorAll("a[href]").forEach(link => {
+        link.setAttribute("aria-expanded", String(expanded));
+    });
+}
+
+function hideMovieHoverPreview({ restoreFocus = false } = {}) {
+    cancelPendingMovieHoverPreview();
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+    movieHoverPreviewCloseTimer = 0;
+
+    const target = movieHoverPreviewTarget;
+    const shouldRestoreFocus = restoreFocus &&
+        movieHoverPreview?.contains(document.activeElement);
+
+    setMovieHoverPreviewExpanded(target, false);
+    movieHoverPreviewTarget = null;
+    movieHoverPreviewTargetState = null;
+    movieHoverPreviewData = null;
+    movieHoverPreviewPointerInside = false;
+    movieHoverPreviewFocusInside = false;
+
+    if (movieHoverPreview) {
+        movieHoverPreview.classList.remove("is-visible");
+        movieHoverPreview.hidden = true;
+        movieHoverPreview.replaceChildren();
+    }
+
+    if (shouldRestoreFocus && target?.isConnected) {
+        target.querySelector("a[href]")?.focus({ preventScroll: true });
+    }
+}
+
+function positionMovieHoverPreview() {
+    if (!movieHoverPreviewTarget || !movieHoverPreview || movieHoverPreview.hidden) {
+        return;
+    }
+
+    if (!movieHoverPreviewTarget.isConnected) {
+        hideMovieHoverPreview();
+        return;
+    }
+
+    if (!hoverPreviewMedia.matches) {
+        hideMovieHoverPreview({ restoreFocus: true });
+        return;
+    }
+
+    const cardRect = movieHoverPreviewTarget.getBoundingClientRect();
+    const previewRect = movieHoverPreview.getBoundingClientRect();
+    const margin = 12;
+    const centeredLeft = cardRect.left + (cardRect.width - previewRect.width) / 2;
+    const centeredTop = cardRect.top + (cardRect.height - previewRect.height) / 2;
+    const sidebarRight =
+        document.querySelector(".sidebar")?.getBoundingClientRect().right || 0;
+    const minLeft = Math.max(margin, sidebarRight + margin);
+    const left = Math.max(
+        minLeft,
+        Math.min(
+            window.innerWidth - previewRect.width - margin,
+            centeredLeft
+        )
+    );
+    const top = Math.max(
+        margin,
+        Math.min(window.innerHeight - previewRect.height - margin, centeredTop)
+    );
+
+    movieHoverPreview.style.left = `${left}px`;
+    movieHoverPreview.style.top = `${top}px`;
+}
+
+function scheduleMovieHoverPreviewClose() {
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+
+    if (!movieHoverPreviewTarget) {
+        return;
+    }
+
+    movieHoverPreviewCloseTimer = window.setTimeout(() => {
+        const sourceIsActive = movieHoverPreviewTargetState?.pointer ||
+            movieHoverPreviewTargetState?.focus;
+
+        if (
+            sourceIsActive ||
+            movieHoverPreviewPointerInside ||
+            movieHoverPreviewFocusInside
+        ) {
+            return;
+        }
+
+        hideMovieHoverPreview();
+    }, 320);
+}
+
+function ensureMovieHoverPreview() {
+    if (movieHoverPreview) {
+        return movieHoverPreview;
+    }
+
+    movieHoverPreview = document.createElement("section");
+    movieHoverPreview.className = "movie-hover-preview";
+    movieHoverPreview.id = "movie-hover-preview";
+    movieHoverPreview.hidden = true;
+    movieHoverPreview.tabIndex = -1;
+    movieHoverPreview.setAttribute("role", "region");
+
+    movieHoverPreview.addEventListener("pointerenter", () => {
+        movieHoverPreviewPointerInside = true;
+        window.clearTimeout(movieHoverPreviewCloseTimer);
+    });
+    movieHoverPreview.addEventListener("pointerleave", () => {
+        movieHoverPreviewPointerInside = false;
+        scheduleMovieHoverPreviewClose();
+    });
+    movieHoverPreview.addEventListener("focusin", () => {
+        movieHoverPreviewFocusInside = true;
+        window.clearTimeout(movieHoverPreviewCloseTimer);
+    });
+    movieHoverPreview.addEventListener("focusout", event => {
+        if (!movieHoverPreview.contains(event.relatedTarget)) {
+            movieHoverPreviewFocusInside = false;
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+
+    document.body.append(movieHoverPreview);
+    return movieHoverPreview;
+}
+
+function syncMovieHoverPreviewWatchlist() {
+    const button = movieHoverPreview?.querySelector(
+        ".movie-hover-preview__watchlist"
+    );
+
+    if (!button || !movieHoverPreviewData) {
+        return;
+    }
+
+    const media = movieHoverPreviewData.media;
+    const saved = isInWatchlist(toStoredMedia(media));
+    const icon = button.querySelector(".material-symbols-rounded");
+
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute(
+        "aria-label",
+        t(saved ? "Remove {title} from watchlist" : "Add {title} to watchlist", {
+            title: media.title || media.name || t("Untitled")
+        })
+    );
+
+    if (icon) {
+        icon.textContent = saved ? "check" : "add_circle";
+    }
+}
+
+function showMovieHoverPreview(card, media, detailsUrl, state) {
+    if (!card.isConnected || !hoverPreviewMedia.matches) {
+        return;
+    }
+
+    const preview = ensureMovieHoverPreview();
+    const title = media.title || media.name || t("Untitled");
+    const mediaType = media.mediaType || media.media_type || media.type || "movie";
+    const releaseDate =
+        media.release_date || media.first_air_date || media.releaseDate || "";
+    const rating = Number(media.vote_average ?? media.voteAverage);
+    const posterPath =
+        media.backdrop_path || media.backdropPath ||
+        media.poster_path || media.posterPath || "";
+    const genreNames = Array.isArray(media.genres)
+        ? media.genres.map(genre => genre?.name).filter(Boolean)
+        : (Array.isArray(media.genre_ids) ? media.genre_ids : [])
+            .map(discoverGenreName)
+            .filter(Boolean);
+
+    preview.replaceChildren();
+
+    const artwork = document.createElement("div");
+    artwork.className = "movie-hover-preview__artwork";
+
+    if (posterPath) {
+        const image = document.createElement("img");
+        image.className = "movie-hover-preview__image";
+        image.src = imageUrl(posterPath, "w780");
+        image.alt = "";
+        image.decoding = "async";
+        artwork.append(image);
+    }
+
+    const titleLogo = document.createElement("img");
+    titleLogo.className = "movie-hover-preview__title-logo";
+    titleLogo.alt = "";
+    titleLogo.decoding = "async";
+    titleLogo.hidden = true;
+    artwork.append(titleLogo);
+
+    const content = document.createElement("div");
+    content.className = "movie-hover-preview__content";
+
+    const metadata = document.createElement("p");
+    metadata.className = "movie-hover-preview__metadata";
+    metadata.textContent = [
+        t(mediaType === "tv" ? "TV Show" : "Movie"),
+        releaseDate.slice(0, 4),
+        Number.isFinite(rating) && rating > 0 ? `TMDB ${rating.toFixed(1)}` : ""
+    ].filter(Boolean).join(" · ");
+
+    const genres = document.createElement("p");
+    genres.className = "movie-hover-preview__genres";
+    genres.textContent = genreNames.join(" · ");
+
+    const synopsis = document.createElement("p");
+    synopsis.className = "movie-hover-preview__synopsis";
+    synopsis.textContent = media.overview?.trim() || t("No synopsis is available.");
+
+    content.append(metadata);
+    if (genres.textContent) {
+        content.append(genres);
+    }
+    content.append(synopsis);
+
+    const actions = document.createElement("div");
+    actions.className = "movie-hover-preview__actions";
+
+    const detailsLink = document.createElement("a");
+    detailsLink.className = "movie-hover-preview__details";
+    detailsLink.href = detailsUrl;
+    detailsLink.setAttribute("aria-label", t("View details for {title}", { title }));
+    const detailsLabel = document.createElement("span");
+    detailsLabel.textContent = t("View Details");
+    const detailsIcon = document.createElement("span");
+    detailsIcon.className = "material-symbols-rounded";
+    detailsIcon.setAttribute("aria-hidden", "true");
+    detailsIcon.textContent = "arrow_forward";
+    detailsLink.append(detailsLabel, detailsIcon);
+
+    const watchlistButton = document.createElement("button");
+    watchlistButton.className = "movie-hover-preview__watchlist";
+    watchlistButton.type = "button";
+    watchlistButton.addEventListener("click", () => {
+        const candidate = toStoredMedia(media);
+        const wasSaved = isInWatchlist(candidate);
+        const result = wasSaved
+            ? removeFromWatchlist(candidate)
+            : addToWatchlist(candidate);
+
+        if (!result.ok) {
+            announceLibraryStatus(t("This title could not be updated in your watchlist."));
+            return;
+        }
+
+        syncMovieHoverPreviewWatchlist();
+        announceLibraryStatus(result.persisted
+            ? t(wasSaved
+                ? "{title} removed from your watchlist."
+                : "{title} added to your watchlist.", { title })
+            : t("{title} is updated for this tab only; browser storage is unavailable.", {
+                title
+            }));
+    });
+    const watchlistIcon = document.createElement("span");
+    watchlistIcon.className = "material-symbols-rounded";
+    watchlistIcon.setAttribute("aria-hidden", "true");
+    watchlistButton.append(watchlistIcon);
+
+    actions.append(detailsLink, watchlistButton);
+    content.append(actions);
+    preview.append(artwork, content);
+
+    const previewData = { media, detailsUrl };
+    movieHoverPreviewTarget = card;
+    movieHoverPreviewTargetState = state;
+    movieHoverPreviewData = previewData;
+    preview.setAttribute("aria-label", title);
+    movieHoverPreviewPointerInside = false;
+    movieHoverPreviewFocusInside = false;
+    setMovieHoverPreviewExpanded(card, true);
+    syncMovieHoverPreviewWatchlist();
+
+    preview.hidden = false;
+    preview.classList.remove("is-visible");
+    positionMovieHoverPreview();
+    requestAnimationFrame(() => preview.classList.add("is-visible"));
+
+    getMovieHoverPreviewLogo(media).then(logoPath => {
+        if (!logoPath || movieHoverPreviewData !== previewData) {
+            return;
+        }
+
+        titleLogo.onload = () => {
+            if (movieHoverPreviewData !== previewData) {
+                return;
+            }
+
+            titleLogo.hidden = false;
+        };
+        titleLogo.onerror = () => {
+            if (movieHoverPreviewData !== previewData) {
+                return;
+            }
+
+            console.warn(`Could not load title logo for "${title}".`);
+            titleLogo.hidden = true;
+        };
+        titleLogo.src = imageUrl(logoPath, "w500");
+    });
+
+    if (state.focus && !state.pointer) {
+        preview.focus({ preventScroll: true });
+    }
+}
+
+function scheduleMovieHoverPreview(card, media, detailsUrl, state) {
+    if (!hoverPreviewMedia.matches) {
+        return;
+    }
+
+    if (movieHoverPreviewTarget && movieHoverPreviewTarget !== card) {
+        hideMovieHoverPreview();
+    }
+
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+    if (movieHoverPreviewTarget === card) {
+        cancelPendingMovieHoverPreview();
+        return;
+    }
+
+    cancelPendingMovieHoverPreview();
+    pendingMovieHoverPreviewCard = card;
+    movieHoverPreviewTimer = window.setTimeout(() => {
+        movieHoverPreviewTimer = 0;
+        pendingMovieHoverPreviewCard = null;
+
+        if (state.pointer || state.focus) {
+            showMovieHoverPreview(card, media, detailsUrl, state);
+        }
+    }, HOVER_PREVIEW_DELAY);
+}
+
+function attachMovieHoverPreview(card, media, detailsUrl) {
+    if (!detailsUrl) {
+        return;
+    }
+
+    const state = { pointer: false, focus: false };
+
+    card.querySelectorAll("a[href]").forEach(link => {
+        link.setAttribute("aria-controls", "movie-hover-preview");
+        link.setAttribute("aria-haspopup", "true");
+        link.setAttribute("aria-expanded", "false");
+    });
+
+    card.addEventListener("pointerenter", event => {
+        if (event.pointerType !== "mouse" || !hoverPreviewMedia.matches) {
+            return;
+        }
+
+        state.pointer = true;
+        scheduleMovieHoverPreview(card, media, detailsUrl, state);
+    });
+    card.addEventListener("pointerleave", () => {
+        state.pointer = false;
+        cancelPendingMovieHoverPreview(card);
+        if (movieHoverPreviewTarget === card) {
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+    card.addEventListener("focusin", () => {
+        if (!hoverPreviewMedia.matches) {
+            return;
+        }
+
+        state.focus = true;
+        scheduleMovieHoverPreview(card, media, detailsUrl, state);
+    });
+    card.addEventListener("focusout", event => {
+        if (card.contains(event.relatedTarget)) {
+            return;
+        }
+
+        state.focus = false;
+        cancelPendingMovieHoverPreview(card);
+        if (movieHoverPreviewTarget === card) {
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+}
+
+window.addEventListener("scroll", positionMovieHoverPreview, true);
+window.addEventListener("resize", positionMovieHoverPreview);
+window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && movieHoverPreviewTarget) {
+        hideMovieHoverPreview({ restoreFocus: true });
+    }
+});
+hoverPreviewMedia.addEventListener("change", event => {
+    if (!event.matches) {
+        hideMovieHoverPreview({ restoreFocus: true });
+    }
+});
 
 function syncFeaturedWatchlistControl() {
     const savedKeys = new Set(
@@ -343,8 +842,9 @@ function syncLibraryCards(records, collection) {
         return;
     }
 
+    const visibleRecords = filterReleasedTitles(records);
     const recordsByKey = new Map(
-        records.map(record => [`${record.mediaType}:${record.id}`, record])
+        visibleRecords.map(record => [`${record.mediaType}:${record.id}`, record])
     );
     const existingCards = new Map(
         [...grid.children]
@@ -359,7 +859,7 @@ function syncLibraryCards(records, collection) {
         }
     });
 
-    records.forEach((record, index) => {
+    visibleRecords.forEach((record, index) => {
         const key = `${record.mediaType}:${record.id}`;
         let card = existingCards.get(key);
 
@@ -377,20 +877,22 @@ function syncLibraryCards(records, collection) {
 }
 
 function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()) {
+    const visibleWatchlist = filterReleasedTitles(watchlist);
+    const visibleHistory = filterReleasedTitles(history);
     const watchlistCount = document.querySelector("#library-watchlist-count");
     const historyCount = document.querySelector("#library-history-count");
     const clearHistoryButton = document.querySelector("#library-clear-history");
     const activeCount = activeLibraryCollection === "history"
-        ? history.length
-        : watchlist.length;
+        ? visibleHistory.length
+        : visibleWatchlist.length;
     const grid = document.querySelector("#library-grid");
 
     if (watchlistCount) {
-        watchlistCount.textContent = String(watchlist.length);
+        watchlistCount.textContent = String(visibleWatchlist.length);
     }
 
     if (historyCount) {
-        historyCount.textContent = String(history.length);
+        historyCount.textContent = String(visibleHistory.length);
     }
 
     document.querySelectorAll("[data-library-collection]").forEach(button => {
@@ -401,18 +903,41 @@ function updateLibrarySummary(watchlist = getWatchlist(), history = getHistory()
 
     if (clearHistoryButton) {
         clearHistoryButton.hidden =
-            activeLibraryCollection !== "history" || history.length === 0;
-        clearHistoryButton.disabled = history.length === 0;
+            activeLibraryCollection !== "history" || visibleHistory.length === 0;
+        clearHistoryButton.disabled = visibleHistory.length === 0;
     }
 
     if (grid) {
         grid.hidden = activeCount === 0;
     }
 
-    document.querySelector("#library-empty-watchlist").hidden =
-        activeLibraryCollection !== "watchlist" || watchlist.length > 0;
-    document.querySelector("#library-empty-history").hidden =
-        activeLibraryCollection !== "history" || history.length > 0;
+    const watchlistEmpty = document.querySelector("#library-empty-watchlist");
+    const historyEmpty = document.querySelector("#library-empty-history");
+    const watchlistTitlesHidden =
+        watchlist.length > 0 && visibleWatchlist.length === 0;
+    const historyTitlesHidden =
+        history.length > 0 && visibleHistory.length === 0;
+
+    watchlistEmpty.querySelector("h3").textContent = t(
+        watchlistTitlesHidden ? "Titles hidden by your preference" : "Nothing saved yet"
+    );
+    watchlistEmpty.querySelector("p").textContent = t(
+        watchlistTitlesHidden
+            ? "Turn on Show unreleased content in Account preferences to view these titles."
+            : "Save a movie or series with the heart button and it will be waiting here."
+    );
+    historyEmpty.querySelector("h3").textContent = t(
+        historyTitlesHidden ? "Titles hidden by your preference" : "No viewing history"
+    );
+    historyEmpty.querySelector("p").textContent = t(
+        historyTitlesHidden
+            ? "Turn on Show unreleased content in Account preferences to view these titles."
+            : "Your recent viewing activity will appear here when playback history is available."
+    );
+    watchlistEmpty.hidden =
+        activeLibraryCollection !== "watchlist" || visibleWatchlist.length > 0;
+    historyEmpty.hidden =
+        activeLibraryCollection !== "history" || visibleHistory.length > 0;
 }
 
 function bindLibraryControls() {
@@ -471,12 +996,37 @@ function bindLibraryControls() {
     window.addEventListener(STORAGE_CHANGE_EVENT, event => {
         const collection = event.detail?.collection;
 
+        if (collection === "preferences") {
+            const nextShowUnreleasedContent =
+                event.detail.items?.showUnreleasedContent !== false;
+
+            if (nextShowUnreleasedContent !== showUnreleasedContent) {
+                showUnreleasedContent = nextShowUnreleasedContent;
+                renderLibrary();
+                loadContinueWatching();
+                loadTrending();
+                loadPopularMovies();
+                loadPopularSeries();
+                loadTopRatedMovies();
+                loadNewOnStreaming();
+
+                if (discoverRoot && !discoverRoot.hidden) {
+                    loadMovieBrowseResults();
+                }
+
+                showFeaturedMovie(currentFeaturedIndex);
+            }
+
+            return;
+        }
+
         if (!["watchlist", "history"].includes(collection)) {
             return;
         }
 
         if (collection === "watchlist") {
             syncFeaturedWatchlistControl();
+            syncMovieHoverPreviewWatchlist();
         }
 
         const watchlist = getWatchlist();
@@ -503,6 +1053,9 @@ function createMediaCard(media, options = {}) {
     } = options;
     const isContinue = Number.isFinite(progress);
     const isUpcoming = Boolean(upcoming);
+    const detailsUrl = !isContinue && !isUpcoming
+        ? movieDetailsUrl(media)
+        : "";
 
     const title = media.title || media.name || "Untitled";
     const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
@@ -532,10 +1085,6 @@ function createMediaCard(media, options = {}) {
         });
         image.loading = "lazy";
         image.decoding = "async";
-
-        const detailsUrl = !isContinue && !isUpcoming
-            ? movieDetailsUrl(media)
-            : "";
 
         if (detailsUrl) {
             const link = document.createElement("a");
@@ -682,8 +1231,6 @@ function createMediaCard(media, options = {}) {
     const heading = document.createElement("h3");
     const label = document.createElement("span");
 
-    const detailsUrl = movieDetailsUrl(media);
-
     if (detailsUrl) {
         const titleLink = document.createElement("a");
         titleLink.href = detailsUrl;
@@ -704,6 +1251,7 @@ function createMediaCard(media, options = {}) {
 
     details.append(heading, metadata);
     card.append(artwork, details);
+    attachMovieHoverPreview(card, media, detailsUrl);
 
     return card;
 }
@@ -1184,9 +1732,13 @@ async function showFeaturedMovie(index) {
         return false;
     }
 
-    const nextIndex =
+    let nextIndex =
         (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
-    if (nextIndex === currentFeaturedIndex && currentFeaturedRef) {
+    if (
+        nextIndex === currentFeaturedIndex &&
+        currentFeaturedRef &&
+        isTitleReleased(currentFeaturedRef)
+    ) {
         return true;
     }
 
@@ -1223,7 +1775,28 @@ async function showFeaturedMovie(index) {
     let outgoingCopy = null;
 
     try {
-        const movie = await getFeaturedDetails(nextIndex);
+        let movie = null;
+
+        for (let offset = 0; offset < FEATURED_MOVIES.length; offset += 1) {
+            const candidateIndex =
+                (nextIndex + offset * direction + FEATURED_MOVIES.length) %
+                FEATURED_MOVIES.length;
+            const candidate = await getFeaturedDetails(candidateIndex);
+
+            if (isTitleReleased(candidate)) {
+                nextIndex = candidateIndex;
+                movie = candidate;
+                break;
+            }
+        }
+
+        if (!movie) {
+            heroElement.hidden = true;
+            currentFeaturedRef = null;
+            return false;
+        }
+
+        heroElement.hidden = false;
 
         if (!reduceMotion) {
             const nextBackdrop = movie.backdrop_path
@@ -1648,7 +2221,9 @@ async function loadContinueWatching() {
             })
         );
 
-        const validItems = results.filter(Boolean);
+        const validItems = results.filter(result =>
+            result && isTitleReleased(result.media)
+        );
 
         if (validItems.length === 0) {
             container.textContent = t("No Continue Watching titles available.");
@@ -1702,6 +2277,7 @@ async function loadTrending() {
 
         const trendingItems = (data.results || [])
             .filter(media =>
+                isTitleReleased(media) &&
                 ["movie", "tv"].includes(media.media_type) &&
                 media.poster_path
             )
@@ -1751,7 +2327,7 @@ async function loadNewOnStreaming() {
         });
 
         const newItems = (data.results || [])
-            .filter(media => media.poster_path)
+            .filter(media => isTitleReleased(media) && media.poster_path)
             .map(media => ({ ...media, media_type: "movie" }))
             .slice(0, 14);
 
@@ -1771,6 +2347,73 @@ async function loadNewOnStreaming() {
         console.error("Could not load new streaming titles:", error);
         container.textContent = t("Unable to load new streaming titles.");
     }
+}
+
+async function loadHomeShelf(containerId, endpoint, mediaType, shelfLabel) {
+    const container = document.querySelector(containerId);
+
+    if (!container) {
+        return;
+    }
+
+    container.textContent = t("Loading {shelf}...", { shelf: shelfLabel });
+
+    try {
+        const data = await tmdb(endpoint, {
+            language: TMDB_LANGUAGE,
+            include_adult: "false",
+            page: 1
+        });
+        const titles = (data.results || [])
+            .filter(media => isTitleReleased(media) && media.poster_path)
+            .slice(0, 14)
+            .map(media => ({ ...media, media_type: mediaType }));
+
+        if (titles.length === 0) {
+            container.textContent = t("No {shelf} available.", { shelf: shelfLabel });
+            return;
+        }
+
+        container.replaceChildren();
+
+        titles.forEach((media, index) => {
+            const card = createMediaCard(media);
+
+            card.style.animationDelay = `${index * 35}ms`;
+            container.append(card);
+            fitCardTitle(card);
+        });
+    } catch (error) {
+        console.error(`Could not load ${shelfLabel}:`, error);
+        container.textContent = t("Unable to load {shelf}.", { shelf: shelfLabel });
+    }
+}
+
+function loadPopularMovies() {
+    return loadHomeShelf(
+        "#popular-movies-track",
+        "/movie/popular",
+        "movie",
+        "popular movies"
+    );
+}
+
+function loadPopularSeries() {
+    return loadHomeShelf(
+        "#popular-series-track",
+        "/tv/popular",
+        "tv",
+        "popular series"
+    );
+}
+
+function loadTopRatedMovies() {
+    return loadHomeShelf(
+        "#top-rated-movies-track",
+        "/movie/top_rated",
+        "movie",
+        "top rated movies"
+    );
 }
 
 // Highlight the nav destination matching the URL hash with a filled
@@ -1816,6 +2459,9 @@ loadContinueWatching().catch(error => {
 loadTrending().catch(error => {
     console.error("Could not load trending titles:", error);
 });
+loadPopularMovies();
+loadPopularSeries();
+loadTopRatedMovies();
 loadNewOnStreaming().catch(error => {
     console.error("Could not load new streaming titles:", error);
 });
@@ -1968,7 +2614,6 @@ bindLibraryControls();
 navigateToCurrentView();
 
 const searchInput = document.querySelector("#search-input");
-const searchStatus = document.querySelector("#search-status");
 const searchClear = document.querySelector("#search-clear");
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
@@ -2016,15 +2661,19 @@ async function loadDiscoverGenreNames() {
 }
 
 function createDiscoverCard(media) {
-    const typeLabel = "Movie";
-    const title = media.title || "Untitled";
-    const releaseDate = media.release_date || "";
+    const mediaType = media.media_type === "tv" ? "tv" : "movie";
+    const typeLabel = mediaType === "tv" ? "TV Show" : "Movie";
+    const title = media.title || media.name || "Untitled";
+    const detailsUrl = movieDetailsUrl({ id: media.id, mediaType });
+    const releaseDate = media.release_date || media.first_air_date || "";
     const year = releaseDate.slice(0, 4) || "—";
     const rawRating = Number(media.vote_average);
     const rating = Number.isFinite(rawRating) && rawRating > 0
         ? rawRating.toFixed(1)
         : "Unrated";
-    const genreName = discoverGenreName(media.genre_ids?.[0]) || typeLabel;
+    const genreName = mediaType === "movie"
+        ? discoverGenreName(media.genre_ids?.[0]) || typeLabel
+        : "";
 
     const card = document.createElement("article");
     card.className = "movie-card";
@@ -2032,7 +2681,7 @@ function createDiscoverCard(media) {
 
     const posterWrap = document.createElement("a");
     posterWrap.className = "poster-wrap";
-    posterWrap.href = movieDetailsUrl(media);
+    posterWrap.href = detailsUrl;
     posterWrap.setAttribute("aria-label", t("View details for {title}", { title }));
 
     if (media.poster_path) {
@@ -2052,7 +2701,7 @@ function createDiscoverCard(media) {
 
     const heading = document.createElement("h3");
     const titleLink = document.createElement("a");
-    titleLink.href = movieDetailsUrl(media);
+    titleLink.href = detailsUrl;
     titleLink.textContent = title;
     heading.append(titleLink);
 
@@ -2066,16 +2715,22 @@ function createDiscoverCard(media) {
     }
 
     const metadata = document.createElement("p");
-    metadata.textContent = `${year} • ${t(typeLabel)} `;
-
-    const genreLabel = document.createElement("span");
-    genreLabel.className = "genre-label";
-    genreLabel.textContent = genreName;
-    metadata.append(genreLabel);
+    metadata.textContent = `${year} • ${t(typeLabel)}${genreName ? " " : ""}`;
+    if (genreName) {
+        const genreLabel = document.createElement("span");
+        genreLabel.className = "genre-label";
+        genreLabel.textContent = genreName;
+        metadata.append(genreLabel);
+    }
 
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
+    attachMovieHoverPreview(
+        card,
+        { ...media, media_type: mediaType },
+        detailsUrl
+    );
 
     return card;
 }
@@ -2115,6 +2770,7 @@ let movieLanguageNames = new Map();
 let movieLanguageRequest = null;
 let movieBrowseDebounce = 0;
 let filteredBrowseBooted = false;
+const filterSelectSyncers = new Map();
 
 function readMovieBrowseState() {
     const params = new URLSearchParams(window.location.search);
@@ -2254,16 +2910,25 @@ function loadMovieGenreOptions() {
 function syncMovieBrowseControls() {
     const input = document.querySelector("#search-input");
     const clearButton = document.querySelector("#search-clear");
+    const filterGenre = discoverRoot.querySelector("#filter-genre");
+    const filterLanguage = discoverRoot.querySelector("#filter-language");
+    const filterYear = discoverRoot.querySelector("#filter-year");
     const filterRating = discoverRoot.querySelector("#filter-rating");
     const searching = Boolean(movieBrowseState.query);
 
     input.value = movieBrowseState.query;
     clearButton.hidden = !movieBrowseState.query;
-    discoverRoot.querySelector("#filter-genre").value = movieBrowseState.genre;
-    discoverRoot.querySelector("#filter-language").value = movieBrowseState.language;
-    discoverRoot.querySelector("#filter-year").value = movieBrowseState.year;
+    discoverRoot.querySelector("#filter-genre-label").textContent =
+        searching ? t("Movie genre") : "Genre";
+    filterGenre.value = movieBrowseState.genre;
+    filterLanguage.value = movieBrowseState.language;
+    filterYear.value = movieBrowseState.year;
     filterRating.value = String(movieBrowseState.rating);
-    discoverRoot.querySelector("#sort-order").value = movieBrowseState.sort;
+    const sort = discoverRoot.querySelector("#sort-order");
+    sort.value = movieBrowseState.sort;
+    for (const select of [filterGenre, filterLanguage, filterYear, sort]) {
+        filterSelectSyncers.get(select)?.();
+    }
     discoverRoot.querySelector("#rating-value").textContent = movieBrowseState.rating
         ? `${movieBrowseState.rating.toFixed(1)}+`
         : "Any";
@@ -2271,12 +2936,6 @@ function syncMovieBrowseControls() {
     discoverRoot.querySelector("#catalog-heading").textContent = searching
         ? "Search results"
         : "Browse";
-    discoverRoot.querySelector("#search-filter-note").hidden = !searching;
-    searchStatus.hidden = !searching;
-    if (!searching) {
-        searchStatus.textContent = "";
-    }
-
     renderMovieBrowseChips();
 }
 
@@ -2287,9 +2946,10 @@ function renderMovieBrowseChips() {
     const filters = [];
 
     if (movieBrowseState.genre) {
+        const genreLabel = movieBrowseState.query ? t("Movie genre") : "Genre";
         filters.push({
             key: "genre",
-            label: `Genre: ${discoverGenreName(movieBrowseState.genre) || "Selected"}`
+            label: `${genreLabel}: ${discoverGenreName(movieBrowseState.genre) || "Selected"}`
         });
     }
     if (movieBrowseState.language) {
@@ -2341,9 +3001,10 @@ function updateMoviePagination(totalPages) {
 }
 
 function filterAndSortSearchPage(results) {
-    const matching = results.filter(media => {
+    const matching = filterReleasedTitles(results).filter(media => {
         if (
             movieBrowseState.genre &&
+            media.media_type !== "tv" &&
             !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
         ) {
             return false;
@@ -2356,7 +3017,8 @@ function filterAndSortSearchPage(results) {
         }
         if (
             movieBrowseState.year &&
-            !(media.release_date || "").startsWith(`${movieBrowseState.year}-`)
+            !(media.release_date || media.first_air_date || "")
+                .startsWith(`${movieBrowseState.year}-`)
         ) {
             return false;
         }
@@ -2373,11 +3035,12 @@ function filterAndSortSearchPage(results) {
         let rightValue;
 
         if (field === "title") {
-            return (left.title || "").localeCompare(right.title || "") * multiplier;
+            return (left.title || left.name || "")
+                .localeCompare(right.title || right.name || "") * multiplier;
         }
         if (field === "primary_release_date") {
-            leftValue = left.release_date || "";
-            rightValue = right.release_date || "";
+            leftValue = left.release_date || left.first_air_date || "";
+            rightValue = right.release_date || right.first_air_date || "";
         } else {
             leftValue = Number(left[field]) || 0;
             rightValue = Number(right[field]) || 0;
@@ -2429,11 +3092,7 @@ async function loadMovieBrowseResults() {
     grid.setAttribute("aria-busy", "true");
     empty.hidden = true;
     errorMessage.hidden = true;
-    count.textContent = "Loading movies…";
-    if (movieBrowseState.query) {
-        searchStatus.hidden = false;
-        searchStatus.textContent = `Searching for “${movieBrowseState.query}”…`;
-    }
+    count.textContent = movieBrowseState.query ? t("Loading…") : "Loading movies…";
 
     try {
         await Promise.all([loadMovieGenreOptions(), loadMovieLanguageOptions()]);
@@ -2450,14 +3109,15 @@ async function loadMovieBrowseResults() {
         let endpoint;
 
         if (movieBrowseState.query) {
-            endpoint = "/search/movie";
+            endpoint = "/search/multi";
             params.query = movieBrowseState.query;
-            if (movieBrowseState.year) {
-                params.primary_release_year = movieBrowseState.year;
-            }
         } else {
             endpoint = "/discover/movie";
             params.sort_by = movieBrowseState.sort;
+            if (!showUnreleasedContent) {
+                params["primary_release_date.lte"] =
+                    new Date().toISOString().slice(0, 10);
+            }
             if (movieBrowseState.genre) {
                 params.with_genres = movieBrowseState.genre;
             }
@@ -2491,10 +3151,10 @@ async function loadMovieBrowseResults() {
             return;
         }
 
-        const pageResults = Array.isArray(data.results) ? data.results : [];
         const results = movieBrowseState.query
-            ? filterAndSortSearchPage(pageResults)
-            : pageResults;
+            ? filterAndSortSearchPage((Array.isArray(data.results) ? data.results : [])
+                .filter(media => media?.media_type === "movie" || media?.media_type === "tv"))
+            : filterReleasedTitles(data.results);
 
         results.forEach((media, index) => {
             const card = createDiscoverCard(media);
@@ -2503,43 +3163,43 @@ async function loadMovieBrowseResults() {
         });
 
         grid.setAttribute("aria-busy", "false");
+        const contentLabel = results.length === 1 ? "content item" : "content items";
         count.textContent = movieBrowseState.query
-            ? `${results.length} matches on this page`
-            : `${results.length} ${results.length === 1 ? "movie" : "movies"}`;
+            ? `${results.length} matching ${contentLabel} on this page`
+            : `${results.length} ${contentLabel}`;
         updateMoviePagination(totalPages);
         empty.hidden = results.length !== 0;
         discoverRoot.querySelector("#empty-state-title").textContent =
-            movieBrowseState.query ? "No matching movies on this page" : "No movies found";
+            movieBrowseState.query
+                ? t("No matching titles on this page")
+                : "No movies found";
         discoverRoot.querySelector("#empty-state-message").textContent =
             movieBrowseState.query
-                ? "Try another title or adjust the filters. Search filters apply to each page of title matches."
+                ? "Try another title or adjust the filters. Genre filters apply to movies; " +
+                    "other search filters apply to each page of title matches."
                 : "Try changing your filters to find movies.";
 
-        if (movieBrowseState.query) {
-            searchStatus.textContent =
-                `Showing ${results.length} matching ${results.length === 1 ? "movie" : "movies"} on page ${movieBrowseState.page} of ${totalPages}.`;
-            discoverRoot.querySelector("#search-filter-note").hidden = false;
-        } else {
-            discoverRoot.querySelector("#search-filter-note").hidden = true;
-        }
     } catch (error) {
         if (requestId !== movieBrowseRequestId) {
             return;
         }
 
-        console.error("Could not load movie results:", error);
+        console.error(
+            movieBrowseState.query ? "Could not load search results:" : "Could not load movie results:",
+            error
+        );
         grid.setAttribute("aria-busy", "false");
-        count.textContent = "Unable to load movies.";
-        errorMessage.textContent =
-            "Movie results could not be loaded. Check your connection and try again.";
+        count.textContent = movieBrowseState.query
+            ? t("Unable to load titles right now.")
+            : "Unable to load movies.";
+        errorMessage.textContent = movieBrowseState.query
+            ? t("Unable to reach TMDB right now.")
+            : "Movie results could not be loaded. Check your connection and try again.";
         errorMessage.hidden = false;
         empty.hidden = true;
         discoverRoot.querySelector("#page-status").textContent = "Pages unavailable";
         discoverRoot.querySelector("#previous-page").disabled = true;
         discoverRoot.querySelector("#next-page").disabled = true;
-        if (movieBrowseState.query) {
-            searchStatus.textContent = "Unable to search right now. Try again.";
-        }
     }
 }
 
@@ -2581,6 +3241,9 @@ function initFilteredDiscoverView() {
         addBrowseOption(year, String(releaseYear), String(releaseYear));
     }
     syncMovieBrowseControls();
+    for (const select of [genre, language, year, sort]) {
+        filterSelectSyncers.set(select, enhanceFilterSelect(select));
+    }
 
     const filterChanged = key => event => {
         updateMovieBrowseState({ [key]: event.currentTarget.value, page: 1 });
