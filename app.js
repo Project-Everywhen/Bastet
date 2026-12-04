@@ -2100,6 +2100,7 @@ async function loadDiscoverGenreNames() {
 function createDiscoverCard(media) {
     const typeLabel = "Movie";
     const title = media.title || "Untitled";
+    const detailsUrl = movieDetailsUrl({ id: media.id, mediaType: "movie" });
     const releaseDate = media.release_date || "";
     const year = releaseDate.slice(0, 4) || "—";
     const rawRating = Number(media.vote_average);
@@ -2114,7 +2115,7 @@ function createDiscoverCard(media) {
 
     const posterWrap = document.createElement("a");
     posterWrap.className = "poster-wrap";
-    posterWrap.href = movieDetailsUrl(media);
+    posterWrap.href = detailsUrl;
     posterWrap.setAttribute("aria-label", t("View details for {title}", { title }));
 
     if (media.poster_path) {
@@ -2134,7 +2135,7 @@ function createDiscoverCard(media) {
 
     const heading = document.createElement("h3");
     const titleLink = document.createElement("a");
-    titleLink.href = movieDetailsUrl(media);
+    titleLink.href = detailsUrl;
     titleLink.textContent = title;
     heading.append(titleLink);
 
