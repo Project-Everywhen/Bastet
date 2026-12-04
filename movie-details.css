@@ -199,13 +199,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 11px;
-  margin: 0 0 13px;
+  gap: 10px;
+  margin: 0 0 18px;
   color: var(--text-strong);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
 }
 .md-meta [hidden] { display: none; }
+.md-meta-item { display: inline-flex; align-items: center; gap: 10px; }
+.md-meta-separator { color: var(--text-separator); }
+.md-meta .md-genres { display: inline-flex; align-items: center; }
 .md-certification {
   padding: 2px 6px;
   border: 1px solid var(--line-frost-strong);
@@ -214,9 +217,15 @@
   font-size: 12px;
 }
 .md-rating { display: inline-flex; align-items: center; gap: 4px; }
-.md-rating .material-symbols-rounded { color: var(--text-display); font-size: 17px; font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20; }
-.md-rating-source { margin-left: 2px; color: var(--text-muted); font-size: 10px; font-weight: 550; text-transform: uppercase; }
-.md-genres { margin: 0 0 15px; color: var(--text-soft); font-size: 13px; }
+.md-rating-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  font-size: 1.15em;
+  line-height: 1;
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
+}
 .md-overview { max-width: 620px; margin: 0; color: var(--text-body); font-size: clamp(14px, 1.4vw, 16px); line-height: 1.6; }
 .md-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 23px; }
 .md-play { min-width: 176px; }

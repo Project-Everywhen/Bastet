@@ -90,13 +90,14 @@
           </h1>
           <p class="md-meta">
             <span id="md-year"></span>
-            <span id="md-runtime-wrap" hidden><span aria-hidden="true">·</span> <span id="md-runtime"></span></span>
-            <span id="md-certification-wrap" hidden><span aria-hidden="true">·</span> <span id="md-certification" class="md-certification"></span></span>
-            <span id="md-rating-wrap" hidden><span aria-hidden="true">·</span>
-              <span class="md-rating"><span class="material-symbols-rounded" aria-hidden="true">star</span><span id="md-rating"></span><span class="md-rating-source">TMDB</span></span>
+            <span id="md-rating-wrap" class="md-meta-item" hidden>
+              <span class="md-meta-separator" aria-hidden="true">•</span>
+              <span class="md-rating"><span class="material-symbols-rounded md-rating-star" aria-hidden="true">star</span><span id="md-rating"></span></span>
             </span>
+            <span id="md-genres-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-genres" class="md-genres"></span></span>
+            <span id="md-runtime-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-runtime"></span></span>
+            <span id="md-certification-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-certification" class="md-certification"></span></span>
           </p>
-          <p id="md-genres" class="md-genres"></p>
           <p id="md-overview" class="md-overview"></p>
           <div class="md-actions">
             <button class="md-button md-button-primary md-play" type="button" disabled aria-describedby="md-playback-note">

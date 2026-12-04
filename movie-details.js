@@ -37,6 +37,7 @@ const elements = {
     certification: document.querySelector("#md-certification"),
     ratingWrap: document.querySelector("#md-rating-wrap"),
     rating: document.querySelector("#md-rating"),
+    genresWrap: document.querySelector("#md-genres-wrap"),
     genres: document.querySelector("#md-genres"),
     overview: document.querySelector("#md-overview"),
     watchlist: document.querySelector("#md-watchlist"),
@@ -565,7 +566,7 @@ function renderDetails(details) {
         .map(genre => genre.name)
         .filter(Boolean)
         .join(" · ");
-    elements.genres.hidden = !elements.genres.textContent;
+    elements.genresWrap.hidden = !elements.genres.textContent;
     elements.overview.textContent = details.overview || t("No synopsis is available.");
     setBackdrop(details.backdrop_path || details.poster_path);
     renderProduction(details.production_companies);
