@@ -21,13 +21,18 @@ export function enableMouseDragScroll(row) {
     const MAX_VELOCITY = 2.2;
 
     function setRubberBand(value) {
-        if (!track) {
+        if (track) {
+            track.style.transform = value
+                ? `translate3d(${value}px, 0, 0)`
+                : "";
             return;
         }
 
-        track.style.transform = value
-            ? `translate3d(${value}px, 0, 0)`
-            : "";
+        if (value) {
+            row.style.setProperty("--rubber-band", `${value}px`);
+        } else {
+            row.style.removeProperty("--rubber-band");
+        }
     }
 
     function measureScrollRange() {
@@ -188,10 +193,8 @@ export function enableMouseDragScroll(row) {
 
         if (wasDragging) {
             suppressClickUntil = performance.now() + 250;
-            if (track) {
-                row.classList.add("is-springing");
-                setRubberBand(0);
-            }
+            row.classList.add("is-springing");
+            setRubberBand(0);
         }
 
         try {
@@ -222,8 +225,9 @@ export function enableMouseDragScroll(row) {
 
     row.addEventListener("dragstart", event => event.preventDefault());
 
-    track?.addEventListener("transitionend", event => {
-        if (event.propertyName === "transform" && !dragging) {
+    (track || row).addEventListener("transitionend", event => {
+        const springProperty = track ? "transform" : "translate";
+        if (event.propertyName === springProperty && !dragging) {
             row.classList.remove("is-springing");
         }
     });
