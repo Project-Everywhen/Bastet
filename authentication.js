@@ -1,4 +1,5 @@
 const dialog = document.querySelector("#login-dialog");
+const isStandalonePage = document.body.classList.contains("login-page");
 const form = document.querySelector("#login-form");
 const email = document.querySelector("#login-email");
 const password = document.querySelector("#login-password");
@@ -8,6 +9,7 @@ const validationFields = [email, password, confirmPassword];
 const passwordToggles = document.querySelectorAll("[data-password-target]");
 const feedback = document.querySelector("#login-feedback");
 const closeLink = document.querySelector(".login-close");
+const homeLink = document.querySelector(".login-wordmark");
 const eyebrow = document.querySelector("#login-eyebrow");
 const title = document.querySelector("#login-title");
 const description = document.querySelector("#login-description");
@@ -17,7 +19,9 @@ const modeToggle = document.querySelector("#login-mode-toggle");
 let mode = "sign-in";
 let hasAttemptedSubmit = false;
 
-dialog.showModal();
+if (isStandalonePage) {
+    dialog.showModal();
+}
 
 passwordToggles.forEach(toggle => {
     toggle.addEventListener("click", () => {
@@ -149,6 +153,22 @@ modeToggle.addEventListener("click", () => {
     });
 });
 
+document.querySelectorAll("[data-open-authentication]").forEach(button => {
+    button.addEventListener("click", () => {
+        const requestedMode = button.dataset.authenticationMode === "sign-up"
+            ? "sign-up"
+            : "sign-in";
+
+        if (mode !== requestedMode) {
+            modeToggle.click();
+        }
+
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+    });
+});
+
 form.addEventListener("submit", event => {
     event.preventDefault();
     feedback.hidden = true;
@@ -166,29 +186,74 @@ form.addEventListener("submit", event => {
 
 let closeTimer = 0;
 
-function returnToBastet(destination) {
+function animateDialogClose(onClosed) {
     window.clearTimeout(closeTimer);
     const prefersReducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
     ).matches;
 
     if (prefersReducedMotion) {
-        window.location.assign(destination);
+        onClosed();
         return;
     }
 
     dialog.classList.add("is-closing");
     closeTimer = window.setTimeout(() => {
-        window.location.assign(destination);
+        dialog.classList.remove("is-closing");
+        onClosed();
     }, 200);
+}
+
+function returnToBastet(destination) {
+    animateDialogClose(() => window.location.assign(destination));
 }
 
 closeLink.addEventListener("click", event => {
     event.preventDefault();
-    returnToBastet(closeLink.href);
+
+    if (isStandalonePage) {
+        returnToBastet(closeLink.href);
+        return;
+    }
+
+    animateDialogClose(() => dialog.close());
 });
 
 dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    returnToBastet(new URL("index.html", window.location.href).href);
+
+    if (isStandalonePage) {
+        returnToBastet(new URL("index.html", window.location.href).href);
+        return;
+    }
+
+    animateDialogClose(() => dialog.close());
+});
+
+dialog.addEventListener("close", () => {
+    form.reset();
+    feedback.hidden = true;
+    hasAttemptedSubmit = false;
+    clearFieldErrors();
+
+    passwordToggles.forEach(toggle => {
+        const input = document.getElementById(toggle.dataset.passwordTarget);
+        input.type = "password";
+        toggle.setAttribute("aria-pressed", "false");
+        toggle.setAttribute(
+            "aria-label",
+            `Show ${input.labels[0].textContent.toLowerCase()}`
+        );
+        toggle.querySelector(".material-symbols-rounded").textContent = "visibility";
+    });
+});
+
+homeLink.addEventListener("click", event => {
+    if (isStandalonePage) {
+        return;
+    }
+
+    event.preventDefault();
+    window.location.hash = "#home";
+    animateDialogClose(() => dialog.close());
 });

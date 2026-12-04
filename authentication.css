@@ -246,8 +246,31 @@
 
 .login-mode-toggle:hover { text-decoration: underline; }
 
-.login-page a:focus-visible,
-.login-page button:focus-visible {
+.sp-scope .sp-profile-signed-out {
+  max-width: 640px;
+  padding: clamp(24px, 5vw, 40px);
+}
+
+.sp-scope .sp-profile-signed-out h1 { margin-bottom: 12px; }
+
+.sp-scope .sp-profile-signed-out .sp-subtitle {
+  max-width: 38rem;
+  margin-bottom: 24px;
+}
+
+.sp-scope .sp-profile-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sp-scope .sp-profile-auth-note {
+  margin: 20px 0 0;
+  font-size: 12px;
+}
+
+.login-dialog a:focus-visible,
+.login-dialog button:focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: 3px;
 }
@@ -274,6 +297,10 @@
 
 @media (max-width: 520px) {
   .login-shell { padding: 16px; }
+
+  .sp-scope .sp-profile-auth-actions > .sp-button {
+    flex: 1 1 140px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -284,9 +311,9 @@
     animation: none;
   }
 
-  .login-page a,
-  .login-page button,
-  .login-page input {
+  .login-dialog a,
+  .login-dialog button,
+  .login-dialog input {
     transition: none;
   }
 }

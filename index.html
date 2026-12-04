@@ -11,14 +11,16 @@
   <link rel="preconnect" href="https://image.tmdb.org">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=favorite,home,history,search,settings,calendar_month,add_circle,chevron_left,chevron_right,account_circle,close,tune,verified_user,devices,edit,arrow_forward,workspace_premium,help,logout,palette,play_circle,translate,shield,notifications,info,check,explore,arrow_drop_down,star,cloud_done&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=favorite,home,history,search,settings,calendar_month,add_circle,chevron_left,chevron_right,account_circle,close,visibility,visibility_off,tune,verified_user,devices,edit,arrow_forward,workspace_premium,help,logout,palette,play_circle,translate,shield,notifications,info,check,explore,arrow_drop_down,star,cloud_done&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
   <link rel="stylesheet" href="styles.css?v=2.9">
   <link rel="stylesheet" href="library.css?v=1.0">
   <link rel="stylesheet" href="settings.css?v=2.9">
   <link rel="stylesheet" href="discover.css?v=2.7">
+  <link rel="stylesheet" href="authentication.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="settings.js"></script>
+  <script type="module" src="authentication.js"></script>
 </head>
 <body>
     <aside class="sidebar">
@@ -560,73 +562,142 @@
             <h2>Profile</h2>
         </header>
         <div class="sp-scope">
-            <div class="sp-profile-hero sp-panel">
-                <div class="sp-avatar" aria-label="Profile initials: AM">AM</div>
-                <div class="sp-profile-intro">
-                    <h2 id="sp-profile-title">Alex Morgan</h2>
-                    <div class="sp-inline-meta">
-                        <span><span class="material-symbols-rounded" aria-hidden="true">verified_user</span> Member since 2023</span>
-                        <span><span class="material-symbols-rounded" aria-hidden="true">devices</span> 3 devices</span>
-                    </div>
+            <section class="sp-panel sp-profile-signed-out" aria-labelledby="profile-signed-out-title">
+                <p class="sp-eyebrow">YOUR ACCOUNT</p>
+                <h1 id="profile-signed-out-title">You’re signed out</h1>
+                <p class="sp-subtitle">
+                    Sign in or create an account to get started with Bastet.
+                </p>
+                <div class="sp-profile-auth-actions">
+                    <button
+                        class="sp-button sp-button-primary"
+                        type="button"
+                        data-open-authentication
+                        data-authentication-mode="sign-in"
+                    >Sign in</button>
+                    <button
+                        class="sp-button sp-button-quiet"
+                        type="button"
+                        data-open-authentication
+                        data-authentication-mode="sign-up"
+                    >Create account</button>
                 </div>
-                <button class="sp-button sp-button-primary" type="button" data-demo-message="Edit profile is a visual prototype only.">
-                    <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                    Edit profile
-                </button>
-            </div>
-
-            <div class="sp-profile-grid">
-                <section class="sp-panel sp-account-card" aria-labelledby="sp-account-title">
-                    <div class="sp-section-heading">
-                        <div>
-                            <p class="sp-eyebrow">ACCOUNT OVERVIEW</p>
-                        </div>
-                    </div>
-                    <dl class="sp-account-details">
-                        <div><dt>Email address</dt><dd>alex.morgan@example.com</dd></div>
-                        <div><dt>Plan</dt><dd>Bastet Standard <span class="sp-detail-note">· Monthly</span></dd></div>
-                        <div><dt>Next billing date</dt><dd>November 12, 2026</dd></div>
-                    </dl>
-                </section>
-
-                <nav class="sp-panel sp-account-menu" aria-label="Account menu">
-                    <p class="sp-eyebrow">QUICK LINKS</p>
-                    <a class="sp-menu-item" href="#settings">
-                        <span class="sp-menu-icon material-symbols-rounded" aria-hidden="true">tune</span>
-                        <span class="sp-menu-copy"><strong>Settings</strong><small>Appearance, language and playback</small></span>
-                        <span class="material-symbols-rounded sp-menu-arrow" aria-hidden="true">chevron_right</span>
-                    </a>
-                    <button class="sp-menu-item" type="button" data-demo-message="Subscription details are a visual prototype only.">
-                        <span class="sp-menu-icon material-symbols-rounded" aria-hidden="true">workspace_premium</span>
-                        <span class="sp-menu-copy"><strong>Membership</strong><small>Standard plan · Monthly</small></span>
-                        <span class="material-symbols-rounded sp-menu-arrow" aria-hidden="true">chevron_right</span>
-                    </button>
-                    <button class="sp-menu-item" type="button" data-demo-message="Device management is a visual prototype only.">
-                        <span class="sp-menu-icon material-symbols-rounded" aria-hidden="true">devices</span>
-                        <span class="sp-menu-copy"><strong>Devices</strong><small>Manage your signed-in devices</small></span>
-                        <span class="material-symbols-rounded sp-menu-arrow" aria-hidden="true">chevron_right</span>
-                    </button>
-                    <button class="sp-menu-item" type="button" data-demo-message="Help and support is a visual prototype only.">
-                        <span class="sp-menu-icon material-symbols-rounded" aria-hidden="true">help</span>
-                        <span class="sp-menu-copy"><strong>Help &amp; support</strong><small>Answers when you need them</small></span>
-                        <span class="material-symbols-rounded sp-menu-arrow" aria-hidden="true">chevron_right</span>
-                    </button>
-                </nav>
-            </div>
-
-            <div class="sp-profile-footer">
-                <div>
-                    <strong>Signing out?</strong>
-                    <p class="sp-muted">This button is a visual placeholder. No account action will occur.</p>
-                </div>
-                <button class="sp-button sp-button-danger" type="button" data-demo-message="Sign out is disabled in this prototype.">
-                    <span class="material-symbols-rounded" aria-hidden="true">logout</span>
-                    Sign out
-                </button>
-            </div>
+                <p class="sp-muted sp-profile-auth-note">
+                    Authentication isn’t connected in this prototype, so no account will be created.
+                </p>
+            </section>
         </div>
     </section>
     <p class="library-feedback" id="library-feedback" role="status" aria-live="polite" hidden></p>
     </main>
+
+    <dialog
+        class="login-dialog"
+        id="login-dialog"
+        aria-labelledby="login-title"
+        aria-describedby="login-description"
+    >
+      <section class="login-card">
+        <header class="login-header">
+          <a class="login-wordmark" href="#home" aria-label="Bastet home">BASTET</a>
+          <a
+            class="login-close"
+            href="#profile"
+            aria-label="Close authentication dialog"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+          </a>
+        </header>
+
+        <div class="login-content">
+          <p class="login-eyebrow" id="login-eyebrow">WELCOME BACK</p>
+          <h1 id="login-title">Sign in</h1>
+          <p class="login-description" id="login-description">
+            Pick up where your next great story begins.
+          </p>
+
+          <form class="login-form" id="login-form" novalidate>
+            <div class="login-field">
+              <label for="login-email">Email</label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autocomplete="username"
+                placeholder="you@example.com"
+                required
+                autofocus
+                aria-describedby="login-email-error"
+                aria-invalid="false"
+              >
+              <p class="login-field-error" id="login-email-error" hidden></p>
+            </div>
+
+            <div class="login-field">
+              <label for="login-password">Password</label>
+              <div class="login-password-control">
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  required
+                  aria-describedby="login-password-error"
+                  aria-invalid="false"
+                >
+                <button
+                  class="login-password-toggle"
+                  type="button"
+                  data-password-target="login-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p class="login-field-error" id="login-password-error" hidden></p>
+            </div>
+
+            <div class="login-field" id="login-confirm-field" hidden>
+              <label for="login-confirm-password">Confirm password</label>
+              <div class="login-password-control">
+                <input
+                  id="login-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Re-enter your password"
+                  aria-describedby="login-confirm-password-error"
+                  aria-invalid="false"
+                >
+                <button
+                  class="login-password-toggle"
+                  type="button"
+                  data-password-target="login-confirm-password"
+                  aria-label="Show confirm password"
+                  aria-pressed="false"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p class="login-field-error" id="login-confirm-password-error" hidden></p>
+            </div>
+
+            <p class="login-feedback" id="login-feedback" role="status" aria-live="polite" hidden></p>
+
+            <button class="login-submit" id="login-submit" type="submit">Sign in</button>
+          </form>
+
+          <p class="login-footnote">
+            Authentication is not configured in this prototype. Your credentials are not sent or saved.
+          </p>
+          <p class="login-mode-switch">
+            <span id="login-mode-prompt">New to Bastet?</span>
+            <button class="login-mode-toggle" id="login-mode-toggle" type="button">Sign up</button>
+          </p>
+        </div>
+      </section>
+    </dialog>
 </body>
 </html>
