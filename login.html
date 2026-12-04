@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080909">
+  <meta name="description" content="Sign in to Bastet — pick up where you left off.">
+  <link rel="icon" type="image/x-icon" href="assets/images/bastet-logo.svg">
+  <title>Sign in — Bastet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=lock,mail,visibility,visibility_off&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body class="auth-page">
+  <a class="auth-brand" href="index.html#home" aria-label="Bastet home">
+    <img src="assets/images/bastet-logo.svg" alt="">
+    <span>Bastet</span>
+  </a>
+
+  <main class="auth-shell">
+    <section class="auth-card" aria-labelledby="auth-title">
+      <p class="auth-eyebrow">Welcome back</p>
+      <h1 id="auth-title" class="auth-title">Sign in to Bastet</h1>
+      <p class="auth-subtitle">Pick up where you left off.</p>
+
+      <p id="login-form-status" class="auth-status" role="alert" hidden></p>
+
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="auth-field">
+          <label for="login-email">Email</label>
+          <div class="auth-input-wrap">
+            <span class="material-symbols-rounded auth-input-icon" aria-hidden="true">mail</span>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              spellcheck="false"
+              placeholder="name@example.com"
+              required
+              aria-describedby="login-email-error"
+            >
+          </div>
+          <p id="login-email-error" class="auth-field-error" hidden></p>
+        </div>
+
+        <div class="auth-field">
+          <label for="login-password">Password</label>
+          <div class="auth-input-wrap">
+            <span class="material-symbols-rounded auth-input-icon" aria-hidden="true">lock</span>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Your password"
+              required
+              minlength="8"
+              aria-describedby="login-password-error"
+            >
+            <button
+              id="login-reveal"
+              class="auth-reveal"
+              type="button"
+              data-reveal="login-password"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+          <p id="login-password-error" class="auth-field-error" hidden></p>
+        </div>
+
+        <div class="auth-row">
+          <label class="auth-remember" for="login-remember">
+            <input id="login-remember" name="remember" type="checkbox" checked>
+            <span>Keep me signed in</span>
+          </label>
+
+          <button
+            id="forgot-password"
+            class="auth-inline-action"
+            type="button"
+            aria-expanded="false"
+            aria-controls="forgot-note"
+          >
+            Forgot password?
+          </button>
+        </div>
+        <p id="forgot-note" class="auth-note" hidden>
+          Password recovery isn't available in this front-end prototype yet. Create an account with
+          a new email to keep exploring.
+        </p>
+
+        <button id="login-submit" class="auth-submit" type="submit">Sign in</button>
+
+        <p class="auth-switch">New to Bastet? <a href="signup.html">Create an account</a></p>
+      </form>
+
+      <p class="auth-footnote">
+        Prototype sign-in: fields are validated in this browser only. No password is sent or stored,
+        and this is not secure backend authentication.
+      </p>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      createFormValidator,
+      initPasswordToggles,
+      readPrototypeSession,
+      savePrototypeSession,
+      validateEmail,
+      validateLoginPassword
+    } from "./validation.js";
+
+    const form = document.querySelector("#login-form");
+    const status = document.querySelector("#login-form-status");
+    const submit = document.querySelector("#login-submit");
+    const forgot = document.querySelector("#forgot-password");
+    const forgotNote = document.querySelector("#forgot-note");
+    const validator = createFormValidator(form, {
+      email: validateEmail,
+      password: validateLoginPassword
+    });
+
+    initPasswordToggles();
+
+    const existingSession = readPrototypeSession();
+    const emailField = document.querySelector("#login-email");
+
+    if (existingSession?.email && emailField) {
+      emailField.value = existingSession.email;
+    }
+
+    forgot.addEventListener("click", () => {
+      const open = forgotNote.hidden;
+
+      forgotNote.hidden = !open;
+      forgot.setAttribute("aria-expanded", String(open));
+      forgot.textContent = open ? "Hide password help" : "Forgot password?";
+    });
+
+    function nameFromEmail(email) {
+      const local = email.split("@")[0] || "";
+      const words = local
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1));
+
+      return words.join(" ") || "Bastet viewer";
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      status.hidden = true;
+      status.classList.remove("is-success");
+
+      if (!validator.validateAll()) {
+        return;
+      }
+
+      const data = new FormData(form);
+      const email = String(data.get("email") || "").trim().toLowerCase();
+      const name = nameFromEmail(email);
+      const remember = document.querySelector("#login-remember")?.checked !== false;
+      const saved = savePrototypeSession({ email, name, remember });
+
+      submit.disabled = true;
+      submit.textContent = "Signing in…";
+      status.classList.add("is-success");
+      status.textContent = saved
+        ? `Signed in as ${email}. Taking you to Bastet…`
+        : "Signed in for this visit only — your browser blocked session storage. Taking you to Bastet…";
+      status.hidden = false;
+
+      window.setTimeout(() => {
+        window.location.assign("index.html#home");
+      }, 900);
+    });
+  </script>
+</body>
+</html>

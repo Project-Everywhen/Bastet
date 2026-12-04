@@ -123,7 +123,9 @@
 .discover-prototype .filter-option:has(input:checked)::after { content: "check"; margin-left: auto; color: var(--active-icon-accent); font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; }
 .discover-prototype .filter-option:has(input:focus-visible) { outline: 2px solid var(--text-primary); outline-offset: -2px; }
 .discover-prototype .catalog-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 27px 17px; }
-.discover-prototype .movie-card { min-width: 0; border-radius: 15px; animation: card-enter var(--motion-duration-medium4) var(--motion-ease-emphasized-decelerate) backwards; transition: transform var(--motion-duration-medium2) var(--motion-ease-standard); }
+.discover-prototype .movie-card { position: relative; min-width: 0; border-radius: 15px; animation: card-enter var(--motion-duration-medium4) var(--motion-ease-emphasized-decelerate) backwards; transition: transform var(--motion-duration-medium2) var(--motion-ease-standard); }
+.discover-prototype .movie-card .media-card-link { border-radius: 15px; }
+.discover-prototype .movie-card .media-card-link:focus-visible { outline: 3px solid var(--discover-lilac); outline-offset: 4px; }
 /* Same hover pop as the home shelves: the whole card scales on the
    M3 standard curve. `backwards` fill above keeps the finished enter
    animation from pinning transform so this can take effect. */

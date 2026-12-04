@@ -1036,6 +1036,7 @@ h1 {
 }
 
 .media-card {
+    position: relative;
     flex: 0 0 150px;
     min-width: 0;
 
@@ -1072,6 +1073,20 @@ h1 {
 .media-card:hover {
     transform: scale(1.045);
     z-index: 5;
+}
+
+/* The stretched card link gives the whole card native link behaviour
+   while keeping the watchlist button a separate, valid control. */
+.media-card-link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 10px;
+}
+
+.media-card-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* Continue Watching overlay: text stack lives on the artwork. */

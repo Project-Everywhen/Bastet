@@ -209,6 +209,29 @@ function imageUrl(path, size) {
         : "";
 }
 
+function detailsUrl(id, mediaType) {
+    const type = mediaType === "tv" ? "tv" : "movie";
+    return `movie.html?id=${encodeURIComponent(id)}&type=${type}`;
+}
+
+// The card stays an <article> because it can contain its own watchlist
+// button. A stretched link gives the whole card native link behaviour
+// without nesting interactive controls.
+function attachDetailsLink(card, media, title) {
+    const id = Number(media?.id);
+    const mediaType = media?.media_type || media?.mediaType || media?.type;
+
+    if (!Number.isSafeInteger(id) || id <= 0 || !["movie", "tv"].includes(mediaType)) {
+        return;
+    }
+
+    const link = document.createElement("a");
+    link.className = "media-card-link";
+    link.href = detailsUrl(id, mediaType);
+    link.setAttribute("aria-label", `View details for ${title}`);
+    card.append(link);
+}
+
 // Filled rating star with standard grade, weight and optical size.
 function createStarIcon(extraClass = "") {
     const icon = document.createElement("span");
@@ -745,6 +768,7 @@ function createMediaCard(media, options = {}) {
         }
 
         card.append(artwork);
+        attachDetailsLink(card, media, title);
 
         return card;
     }
@@ -821,6 +845,7 @@ function createMediaCard(media, options = {}) {
         artwork.append(track);
 
         card.append(artwork);
+        attachDetailsLink(card, media, title);
 
         return card;
     }
@@ -848,6 +873,7 @@ function createMediaCard(media, options = {}) {
     }
 
     card.append(artwork, details);
+    attachDetailsLink(card, media, title);
 
     return card;
 }
@@ -1497,10 +1523,8 @@ document.querySelector("#hero-more-info").addEventListener("click", () => {
         return;
     }
 
-    window.open(
-        `https://www.themoviedb.org/${currentFeaturedRef.mediaType}/${currentFeaturedRef.id}`,
-        "_blank",
-        "noopener"
+    window.location.assign(
+        detailsUrl(currentFeaturedRef.id, currentFeaturedRef.mediaType)
     );
 });
 
@@ -2763,6 +2787,7 @@ function createDiscoverCard(media) {
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
+    attachDetailsLink(card, media, title);
 
     return card;
 }
