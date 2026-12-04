@@ -40,7 +40,8 @@ The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback pr
 - `https://image.tmdb.org/t/p/w1280{backdrop_path}` and `.../w500{logo_path}` turn TMDB image paths into usable URLs.
 - `/trending/all/week` provides combined movie + TV posters in the Trending Now shelf (filtered to entries with `media_type` of `movie`/`tv` and a `poster_path`).
 - `/discover/movie?sort_by=primary_release_date.desc&watch_region={WATCH_REGION}&with_watch_monetization_types=flatrate` powers the New on Streaming shelf — the API behind the website's `discover_preset=new-on-streaming` view, limited to already-released titles. Change `WATCH_REGION` in `config.js` to retarget it.
-- `/search/multi` powers the `#search` view: debounced live search across movies and TV, reusing the shelf cards (posters only, top 18).
+- `/discover/movie` powers Browse Movies with server-side genre (`with_genres`), original-language (`with_original_language`), release-date bounds (`primary_release_date.gte` / `.lte`), minimum rating (`vote_average.gte` and `vote_count.gte`), sort (`sort_by`) and page parameters. Genre choices come from `/genre/movie/list`; language names come from `/configuration/languages`.
+- `/search/movie` powers debounced title search on `#search`, with its native `query`, `primary_release_year` and `page` parameters. TMDB does not accept genre, original-language, rating or user-selected sorting parameters on this endpoint; those filters/order are applied to the returned search page and the interface notes this limitation. Search and browse state is kept in URL parameters (`q`, `genre`, `language`, `year`, `rating`, `sort`, `page`).
 
 ## Theming
 
