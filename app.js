@@ -3063,15 +3063,15 @@ function initFilteredDiscoverView() {
 
     const filterToggle = discoverRoot.querySelector("#filters-toggle");
     const filterPanel = discoverRoot.querySelector("#filter-panel");
-    const compactFilters = window.matchMedia("(max-width: 760px)");
+    const filterToggleBreakpoint = window.matchMedia("(max-width: 900px)");
     const syncFilterPanel = () => {
-        const mobile = compactFilters.matches;
-        filterToggle.hidden = !mobile;
-        filterToggle.setAttribute("aria-expanded", String(!mobile));
-        filterPanel.classList.toggle("is-open", !mobile);
+        const requiresToggle = filterToggleBreakpoint.matches;
+        filterToggle.hidden = !requiresToggle;
+        filterToggle.setAttribute("aria-expanded", String(!requiresToggle));
+        filterPanel.classList.toggle("is-open", !requiresToggle);
     };
     syncFilterPanel();
-    compactFilters.addEventListener("change", syncFilterPanel);
+    filterToggleBreakpoint.addEventListener("change", syncFilterPanel);
     filterToggle.addEventListener("click", () => {
         const open = filterToggle.getAttribute("aria-expanded") !== "true";
         filterToggle.setAttribute("aria-expanded", String(open));

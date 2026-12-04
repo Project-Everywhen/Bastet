@@ -303,13 +303,13 @@
 .discover-prototype .catalog-pagination .material-symbols-rounded { font-size: 18px; }
 
 @media (max-width: 900px) {
-  .discover-prototype .filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .discover-prototype .filter-toggle { display: inline-flex; }
+  .discover-prototype .filter-panel { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .discover-prototype .filter-panel.is-open { display: grid; }
 }
 @media (max-width: 760px) {
   .discover-prototype .filter-toolbar { justify-content: space-between; }
-  .discover-prototype .filter-toggle { display: inline-flex; }
-  .discover-prototype .filter-panel { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .discover-prototype .filter-panel.is-open { display: grid; }
+  .discover-prototype .filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .discover-prototype .filter-sort-control { grid-column: 1 / -1; }
 }
 @media (max-width: 430px) {
