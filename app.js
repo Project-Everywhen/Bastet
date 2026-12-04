@@ -48,6 +48,10 @@ const DISCOVER_POSTER_SIZE = "w500";
 // swaps classes without a reload; the listener at the bottom of the
 // file re-renders on-screen artwork to match.
 const mobileMedia = window.matchMedia("(max-width: 640px)");
+const hoverPreviewMedia = window.matchMedia(
+    "(hover: hover) and (pointer: fine) and (min-width: 641px)"
+);
+const HOVER_PREVIEW_DELAY = 3000;
 
 function backdropSize() {
     return mobileMedia.matches ? MOBILE_BACKDROP_SIZE : BACKDROP_SIZE;
@@ -61,6 +65,15 @@ let currentFeaturedIndex = 0;
 let isFeaturedLoading = false;
 let currentFeaturedRef = null;
 let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
+let movieHoverPreview = null;
+let movieHoverPreviewTimer = 0;
+let movieHoverPreviewCloseTimer = 0;
+let movieHoverPreviewTarget = null;
+let movieHoverPreviewTargetState = null;
+let movieHoverPreviewData = null;
+let movieHoverPreviewPointerInside = false;
+let movieHoverPreviewFocusInside = false;
+let pendingMovieHoverPreviewCard = null;
 
 // Session caches: details JSON stays in memory, while images are warmed
 // into the browser HTTP cache (TMDB's CDN already serves long-lived cache
@@ -201,6 +214,387 @@ function toStoredMedia(media) {
         overview: media?.overview
     };
 }
+
+function cancelPendingMovieHoverPreview(card = null) {
+    if (card && pendingMovieHoverPreviewCard !== card) {
+        return;
+    }
+
+    window.clearTimeout(movieHoverPreviewTimer);
+    movieHoverPreviewTimer = 0;
+    pendingMovieHoverPreviewCard = null;
+}
+
+function setMovieHoverPreviewExpanded(card, expanded) {
+    card?.querySelectorAll("a[href]").forEach(link => {
+        link.setAttribute("aria-expanded", String(expanded));
+    });
+}
+
+function hideMovieHoverPreview({ restoreFocus = false } = {}) {
+    cancelPendingMovieHoverPreview();
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+    movieHoverPreviewCloseTimer = 0;
+
+    const target = movieHoverPreviewTarget;
+    const shouldRestoreFocus = restoreFocus &&
+        movieHoverPreview?.contains(document.activeElement);
+
+    setMovieHoverPreviewExpanded(target, false);
+    movieHoverPreviewTarget = null;
+    movieHoverPreviewTargetState = null;
+    movieHoverPreviewData = null;
+    movieHoverPreviewPointerInside = false;
+    movieHoverPreviewFocusInside = false;
+
+    if (movieHoverPreview) {
+        movieHoverPreview.classList.remove("is-visible");
+        movieHoverPreview.hidden = true;
+        movieHoverPreview.replaceChildren();
+    }
+
+    if (shouldRestoreFocus && target?.isConnected) {
+        target.querySelector("a[href]")?.focus({ preventScroll: true });
+    }
+}
+
+function positionMovieHoverPreview() {
+    if (!movieHoverPreviewTarget || !movieHoverPreview || movieHoverPreview.hidden) {
+        return;
+    }
+
+    if (!movieHoverPreviewTarget.isConnected) {
+        hideMovieHoverPreview();
+        return;
+    }
+
+    if (!hoverPreviewMedia.matches) {
+        hideMovieHoverPreview({ restoreFocus: true });
+        return;
+    }
+
+    const cardRect = movieHoverPreviewTarget.getBoundingClientRect();
+    const previewRect = movieHoverPreview.getBoundingClientRect();
+    const margin = 12;
+    const centeredLeft = cardRect.left + (cardRect.width - previewRect.width) / 2;
+    const centeredTop = cardRect.top + (cardRect.height - previewRect.height) / 2;
+    const left = Math.max(
+        margin,
+        Math.min(window.innerWidth - previewRect.width - margin, centeredLeft)
+    );
+    const top = Math.max(
+        margin,
+        Math.min(window.innerHeight - previewRect.height - margin, centeredTop)
+    );
+
+    movieHoverPreview.style.left = `${left}px`;
+    movieHoverPreview.style.top = `${top}px`;
+}
+
+function scheduleMovieHoverPreviewClose() {
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+
+    if (!movieHoverPreviewTarget) {
+        return;
+    }
+
+    movieHoverPreviewCloseTimer = window.setTimeout(() => {
+        const sourceIsActive = movieHoverPreviewTargetState?.pointer ||
+            movieHoverPreviewTargetState?.focus;
+
+        if (
+            sourceIsActive ||
+            movieHoverPreviewPointerInside ||
+            movieHoverPreviewFocusInside
+        ) {
+            return;
+        }
+
+        hideMovieHoverPreview();
+    }, 320);
+}
+
+function ensureMovieHoverPreview() {
+    if (movieHoverPreview) {
+        return movieHoverPreview;
+    }
+
+    movieHoverPreview = document.createElement("section");
+    movieHoverPreview.className = "movie-hover-preview";
+    movieHoverPreview.id = "movie-hover-preview";
+    movieHoverPreview.hidden = true;
+    movieHoverPreview.tabIndex = -1;
+    movieHoverPreview.setAttribute("role", "region");
+    movieHoverPreview.setAttribute("aria-labelledby", "movie-hover-preview-title");
+
+    movieHoverPreview.addEventListener("pointerenter", () => {
+        movieHoverPreviewPointerInside = true;
+        window.clearTimeout(movieHoverPreviewCloseTimer);
+    });
+    movieHoverPreview.addEventListener("pointerleave", () => {
+        movieHoverPreviewPointerInside = false;
+        scheduleMovieHoverPreviewClose();
+    });
+    movieHoverPreview.addEventListener("focusin", () => {
+        movieHoverPreviewFocusInside = true;
+        window.clearTimeout(movieHoverPreviewCloseTimer);
+    });
+    movieHoverPreview.addEventListener("focusout", event => {
+        if (!movieHoverPreview.contains(event.relatedTarget)) {
+            movieHoverPreviewFocusInside = false;
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+
+    document.body.append(movieHoverPreview);
+    return movieHoverPreview;
+}
+
+function syncMovieHoverPreviewWatchlist() {
+    const button = movieHoverPreview?.querySelector(
+        ".movie-hover-preview__watchlist"
+    );
+
+    if (!button || !movieHoverPreviewData) {
+        return;
+    }
+
+    const media = movieHoverPreviewData.media;
+    const saved = isInWatchlist(toStoredMedia(media));
+    const icon = button.querySelector(".material-symbols-rounded");
+
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute(
+        "aria-label",
+        t(saved ? "Remove {title} from watchlist" : "Add {title} to watchlist", {
+            title: media.title || media.name || t("Untitled")
+        })
+    );
+
+    if (icon) {
+        icon.textContent = saved ? "check" : "add_circle";
+    }
+}
+
+function showMovieHoverPreview(card, media, detailsUrl, state) {
+    if (!card.isConnected || !hoverPreviewMedia.matches) {
+        return;
+    }
+
+    const preview = ensureMovieHoverPreview();
+    const title = media.title || media.name || t("Untitled");
+    const mediaType = media.mediaType || media.media_type || media.type || "movie";
+    const releaseDate =
+        media.release_date || media.first_air_date || media.releaseDate || "";
+    const rating = Number(media.vote_average ?? media.voteAverage);
+    const posterPath =
+        media.backdrop_path || media.backdropPath ||
+        media.poster_path || media.posterPath || "";
+    const genreNames = Array.isArray(media.genres)
+        ? media.genres.map(genre => genre?.name).filter(Boolean)
+        : (Array.isArray(media.genre_ids) ? media.genre_ids : [])
+            .map(discoverGenreName)
+            .filter(Boolean);
+
+    preview.replaceChildren();
+
+    const artwork = document.createElement("div");
+    artwork.className = "movie-hover-preview__artwork";
+
+    if (posterPath) {
+        const image = document.createElement("img");
+        image.className = "movie-hover-preview__image";
+        image.src = imageUrl(posterPath, "w780");
+        image.alt = "";
+        image.decoding = "async";
+        artwork.append(image);
+    }
+
+    const titleHeading = document.createElement("h2");
+    titleHeading.className = "movie-hover-preview__title";
+    titleHeading.id = "movie-hover-preview-title";
+    titleHeading.textContent = title;
+    artwork.append(titleHeading);
+
+    const content = document.createElement("div");
+    content.className = "movie-hover-preview__content";
+
+    const metadata = document.createElement("p");
+    metadata.className = "movie-hover-preview__metadata";
+    metadata.textContent = [
+        t(mediaType === "tv" ? "TV Show" : "Movie"),
+        releaseDate.slice(0, 4),
+        Number.isFinite(rating) && rating > 0 ? `TMDB ${rating.toFixed(1)}` : ""
+    ].filter(Boolean).join(" · ");
+
+    const genres = document.createElement("p");
+    genres.className = "movie-hover-preview__genres";
+    genres.textContent = genreNames.join(" · ");
+
+    const synopsis = document.createElement("p");
+    synopsis.className = "movie-hover-preview__synopsis";
+    synopsis.textContent = media.overview?.trim() || t("No synopsis is available.");
+
+    content.append(metadata);
+    if (genres.textContent) {
+        content.append(genres);
+    }
+    content.append(synopsis);
+
+    const actions = document.createElement("div");
+    actions.className = "movie-hover-preview__actions";
+
+    const detailsLink = document.createElement("a");
+    detailsLink.className = "movie-hover-preview__details";
+    detailsLink.href = detailsUrl;
+    detailsLink.setAttribute("aria-label", t("View details for {title}", { title }));
+    const detailsLabel = document.createElement("span");
+    detailsLabel.textContent = t("View Details");
+    const detailsIcon = document.createElement("span");
+    detailsIcon.className = "material-symbols-rounded";
+    detailsIcon.setAttribute("aria-hidden", "true");
+    detailsIcon.textContent = "arrow_forward";
+    detailsLink.append(detailsLabel, detailsIcon);
+
+    const watchlistButton = document.createElement("button");
+    watchlistButton.className = "movie-hover-preview__watchlist";
+    watchlistButton.type = "button";
+    watchlistButton.addEventListener("click", () => {
+        const candidate = toStoredMedia(media);
+        const wasSaved = isInWatchlist(candidate);
+        const result = wasSaved
+            ? removeFromWatchlist(candidate)
+            : addToWatchlist(candidate);
+
+        if (!result.ok) {
+            announceLibraryStatus(t("This title could not be updated in your watchlist."));
+            return;
+        }
+
+        syncMovieHoverPreviewWatchlist();
+        announceLibraryStatus(result.persisted
+            ? t(wasSaved
+                ? "{title} removed from your watchlist."
+                : "{title} added to your watchlist.", { title })
+            : t("{title} is updated for this tab only; browser storage is unavailable.", {
+                title
+            }));
+    });
+    const watchlistIcon = document.createElement("span");
+    watchlistIcon.className = "material-symbols-rounded";
+    watchlistIcon.setAttribute("aria-hidden", "true");
+    watchlistButton.append(watchlistIcon);
+
+    actions.append(detailsLink, watchlistButton);
+    content.append(actions);
+    preview.append(artwork, content);
+
+    movieHoverPreviewTarget = card;
+    movieHoverPreviewTargetState = state;
+    movieHoverPreviewData = { media, detailsUrl };
+    movieHoverPreviewPointerInside = false;
+    movieHoverPreviewFocusInside = false;
+    setMovieHoverPreviewExpanded(card, true);
+    syncMovieHoverPreviewWatchlist();
+
+    preview.hidden = false;
+    preview.classList.remove("is-visible");
+    positionMovieHoverPreview();
+    requestAnimationFrame(() => preview.classList.add("is-visible"));
+
+    if (state.focus && !state.pointer) {
+        preview.focus({ preventScroll: true });
+    }
+}
+
+function scheduleMovieHoverPreview(card, media, detailsUrl, state) {
+    if (!hoverPreviewMedia.matches) {
+        return;
+    }
+
+    if (movieHoverPreviewTarget && movieHoverPreviewTarget !== card) {
+        hideMovieHoverPreview();
+    }
+
+    window.clearTimeout(movieHoverPreviewCloseTimer);
+    if (movieHoverPreviewTarget === card) {
+        cancelPendingMovieHoverPreview();
+        return;
+    }
+
+    cancelPendingMovieHoverPreview();
+    pendingMovieHoverPreviewCard = card;
+    movieHoverPreviewTimer = window.setTimeout(() => {
+        movieHoverPreviewTimer = 0;
+        pendingMovieHoverPreviewCard = null;
+
+        if (state.pointer || state.focus) {
+            showMovieHoverPreview(card, media, detailsUrl, state);
+        }
+    }, HOVER_PREVIEW_DELAY);
+}
+
+function attachMovieHoverPreview(card, media, detailsUrl) {
+    if (!detailsUrl) {
+        return;
+    }
+
+    const state = { pointer: false, focus: false };
+
+    card.querySelectorAll("a[href]").forEach(link => {
+        link.setAttribute("aria-controls", "movie-hover-preview");
+        link.setAttribute("aria-haspopup", "true");
+        link.setAttribute("aria-expanded", "false");
+    });
+
+    card.addEventListener("pointerenter", event => {
+        if (event.pointerType !== "mouse" || !hoverPreviewMedia.matches) {
+            return;
+        }
+
+        state.pointer = true;
+        scheduleMovieHoverPreview(card, media, detailsUrl, state);
+    });
+    card.addEventListener("pointerleave", () => {
+        state.pointer = false;
+        cancelPendingMovieHoverPreview(card);
+        if (movieHoverPreviewTarget === card) {
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+    card.addEventListener("focusin", () => {
+        if (!hoverPreviewMedia.matches) {
+            return;
+        }
+
+        state.focus = true;
+        scheduleMovieHoverPreview(card, media, detailsUrl, state);
+    });
+    card.addEventListener("focusout", event => {
+        if (card.contains(event.relatedTarget)) {
+            return;
+        }
+
+        state.focus = false;
+        cancelPendingMovieHoverPreview(card);
+        if (movieHoverPreviewTarget === card) {
+            scheduleMovieHoverPreviewClose();
+        }
+    });
+}
+
+window.addEventListener("scroll", positionMovieHoverPreview, true);
+window.addEventListener("resize", positionMovieHoverPreview);
+window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && movieHoverPreviewTarget) {
+        hideMovieHoverPreview({ restoreFocus: true });
+    }
+});
+hoverPreviewMedia.addEventListener("change", event => {
+    if (!event.matches) {
+        hideMovieHoverPreview({ restoreFocus: true });
+    }
+});
 
 function syncFeaturedWatchlistControl() {
     const savedKeys = new Set(
@@ -532,6 +926,7 @@ function bindLibraryControls() {
 
         if (collection === "watchlist") {
             syncFeaturedWatchlistControl();
+            syncMovieHoverPreviewWatchlist();
         }
 
         const watchlist = getWatchlist();
@@ -558,6 +953,9 @@ function createMediaCard(media, options = {}) {
     } = options;
     const isContinue = Number.isFinite(progress);
     const isUpcoming = Boolean(upcoming);
+    const detailsUrl = !isContinue && !isUpcoming
+        ? movieDetailsUrl(media)
+        : "";
 
     const title = media.title || media.name || "Untitled";
     const releaseDate = media.release_date || media.first_air_date || media.releaseDate || "";
@@ -587,10 +985,6 @@ function createMediaCard(media, options = {}) {
         });
         image.loading = "lazy";
         image.decoding = "async";
-
-        const detailsUrl = !isContinue && !isUpcoming
-            ? movieDetailsUrl(media)
-            : "";
 
         if (detailsUrl) {
             const link = document.createElement("a");
@@ -737,8 +1131,6 @@ function createMediaCard(media, options = {}) {
     const heading = document.createElement("h3");
     const label = document.createElement("span");
 
-    const detailsUrl = movieDetailsUrl(media);
-
     if (detailsUrl) {
         const titleLink = document.createElement("a");
         titleLink.href = detailsUrl;
@@ -759,6 +1151,7 @@ function createMediaCard(media, options = {}) {
 
     details.append(heading, metadata);
     card.append(artwork, details);
+    attachMovieHoverPreview(card, media, detailsUrl);
 
     return card;
 }
@@ -2159,6 +2552,11 @@ function createDiscoverCard(media) {
     titleRow.append(heading, ratingBadge);
     info.append(titleRow, metadata);
     card.append(posterWrap, info);
+    attachMovieHoverPreview(
+        card,
+        { ...media, media_type: "movie" },
+        detailsUrl
+    );
 
     return card;
 }
