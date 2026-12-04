@@ -336,6 +336,8 @@
   .production-layout,
   .production-loading { grid-template-columns: minmax(0, 1fr); }
 
+  .production-back { left: 16px; }
+
   .production-profile {
     position: static;
     height: auto;
@@ -358,7 +360,7 @@
 }
 
 @media (max-width: 480px) {
-  .production-back { top: 14px; left: 16px; }
+  .production-back { top: 14px; }
   .production-profile { padding-inline: 18px; }
   .production-content { padding-inline: 16px; }
   .production-facts { grid-template-columns: minmax(0, 1fr); }

@@ -982,7 +982,15 @@ function translateString(source, values = {}) {
     return result;
 }
 
+function isTranslationExcluded(element) {
+    return element.closest('[translate="no"]') !== null;
+}
+
 function translateTextNode(node) {
+    if (node.parentElement && isTranslationExcluded(node.parentElement)) {
+        return;
+    }
+
     const value = node.data;
     const source = originalText.get(node) || sourceTextFor(value);
 
@@ -1001,6 +1009,10 @@ function translateTextNode(node) {
 }
 
 function translateElementAttributes(element) {
+    if (isTranslationExcluded(element)) {
+        return;
+    }
+
     ["aria-label", "title", "placeholder", "alt", "data-label", "data-demo-message"].forEach(name => {
         if (!element.hasAttribute(name)) {
             return;
