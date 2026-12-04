@@ -31,6 +31,7 @@ const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const elements = {
+    back: document.querySelector(".md-page-content > .md-back"),
     loading: document.querySelector("#md-loading"),
     error: document.querySelector("#md-error"),
     errorMessage: document.querySelector("#md-error-message"),
@@ -1038,6 +1039,15 @@ async function loadDetails() {
         showError(error instanceof Error ? error.message : t("Unable to load title details."));
     }
 }
+
+elements.back.addEventListener("click", event => {
+    if (window.history.length <= 1) {
+        return;
+    }
+
+    event.preventDefault();
+    window.history.back();
+});
 
 elements.retry.addEventListener("click", loadDetails);
 elements.videoFilter.addEventListener("change", renderVideos);
