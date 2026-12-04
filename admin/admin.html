@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_drop_down,arrow_forward,bar_chart,check,check_circle,close,database,delete,edit,edit_note,error,filter_list,info,key,live_tv,lock,logout,mail,movie,open_in_new,refresh,search,search_off,space_dashboard,star,warning&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_downward,arrow_drop_down,arrow_forward,arrow_upward,bar_chart,block,branding_watermark,check,check_circle,close,cloud,cloud_download,content_copy,database,delete,done_all,download,edit,edit_note,error,filter_alt,filter_list,flag,gavel,history,image,info,insights,key,landscape,link,live_tv,lock,logout,mail,movie,open_in_new,percent,playlist_add,playlist_remove,refresh,save,search,search_off,settings,space_dashboard,star,sync,timeline,upload,upload_file,verified,visibility,warning&display=block">
 
     <link rel="stylesheet" href="../styles.css">
     <link rel="stylesheet" href="admin.css">
@@ -179,11 +179,11 @@
                     <div>
                         <p class="admin-eyebrow">BASTET ADMIN / CATALOGUE</p>
                         <h1 id="dashboard-title" tabindex="-1">Catalogue dashboard</h1>
-                        <p class="admin-subtitle">Manage the demo movie catalogue. Changes are stored locally when browser storage is available.</p>
+                        <p class="admin-subtitle">Manage the demo catalogue, featured carousel, moderation and engagement. Changes are stored locally when browser storage is available.</p>
                     </div>
                     <button class="admin-button admin-button-primary" id="add-movie-button" type="button">
                         <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                        Add movie
+                        Add title
                     </button>
                 </header>
 
@@ -196,6 +196,34 @@
                     </button>
                 </div>
 
+                <nav class="admin-section-nav" aria-label="Admin workspace">
+                    <div class="admin-section-tabs" role="tablist" aria-label="Admin sections">
+                        <button class="admin-section-tab is-active" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-panel="overview">
+                            <span class="material-symbols-rounded" aria-hidden="true">space_dashboard</span>
+                            Overview
+                        </button>
+                        <button class="admin-section-tab" id="tab-catalogue" type="button" role="tab" aria-selected="false" aria-controls="panel-catalogue" data-panel="catalogue" tabindex="-1">
+                            <span class="material-symbols-rounded" aria-hidden="true">movie</span>
+                            Catalogue
+                        </button>
+                        <button class="admin-section-tab" id="tab-featured" type="button" role="tab" aria-selected="false" aria-controls="panel-featured" data-panel="featured" tabindex="-1">
+                            <span class="material-symbols-rounded" aria-hidden="true">star</span>
+                            Featured
+                            <span class="admin-tab-count" id="featured-tab-count">0</span>
+                        </button>
+                        <button class="admin-section-tab" id="tab-moderation" type="button" role="tab" aria-selected="false" aria-controls="panel-moderation" data-panel="moderation" tabindex="-1">
+                            <span class="material-symbols-rounded" aria-hidden="true">flag</span>
+                            Moderation
+                            <span class="admin-tab-count" id="moderation-tab-count">0</span>
+                        </button>
+                        <button class="admin-section-tab" id="tab-tools" type="button" role="tab" aria-selected="false" aria-controls="panel-tools" data-panel="tools" tabindex="-1">
+                            <span class="material-symbols-rounded" aria-hidden="true">settings</span>
+                            Tools
+                        </button>
+                    </div>
+                </nav>
+
+                <section class="admin-tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0" data-panel="overview">
                 <section class="admin-stats" aria-labelledby="stats-title">
                     <h2 class="admin-sr-only" id="stats-title">Catalogue statistics</h2>
 
@@ -284,6 +312,82 @@
                     </section>
                 </div>
 
+                <section class="admin-panel admin-engagement-panel" aria-labelledby="engagement-title">
+                    <div class="admin-panel-head">
+                        <div>
+                            <p class="admin-eyebrow">MOCK ENGAGEMENT</p>
+                            <h2 id="engagement-title">Engagement overview</h2>
+                        </div>
+                        <span class="admin-chip">
+                            <span class="material-symbols-rounded" aria-hidden="true">insights</span>
+                            Demo data
+                        </span>
+                    </div>
+
+                    <div class="admin-metric-grid">
+                        <article class="admin-metric">
+                            <span class="admin-metric-icon material-symbols-rounded" aria-hidden="true">visibility</span>
+                            <div>
+                                <p class="admin-metric-value" id="engagement-views">0</p>
+                                <p class="admin-metric-label">Total views</p>
+                            </div>
+                        </article>
+                        <article class="admin-metric">
+                            <span class="admin-metric-icon material-symbols-rounded" aria-hidden="true">star</span>
+                            <div>
+                                <p class="admin-metric-value" id="engagement-ratings">0</p>
+                                <p class="admin-metric-label">Ratings submitted</p>
+                            </div>
+                        </article>
+                        <article class="admin-metric">
+                            <span class="admin-metric-icon material-symbols-rounded" aria-hidden="true">timeline</span>
+                            <div>
+                                <p class="admin-metric-value" id="engagement-viewed">0%</p>
+                                <p class="admin-metric-label">Published &amp; viewed</p>
+                            </div>
+                        </article>
+                        <article class="admin-metric">
+                            <span class="admin-metric-icon material-symbols-rounded" aria-hidden="true">percent</span>
+                            <div>
+                                <p class="admin-metric-value" id="engagement-conversion">0%</p>
+                                <p class="admin-metric-label">View-to-rating rate</p>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="admin-engagement-grid">
+                        <section class="admin-rank-block" aria-labelledby="most-viewed-title">
+                            <div class="admin-rank-head">
+                                <h3 id="most-viewed-title">Most viewed</h3>
+                                <span class="admin-rank-note">Top 10</span>
+                            </div>
+                            <div class="admin-rank-list" id="most-viewed-list" role="list"></div>
+                        </section>
+
+                        <section class="admin-rank-block" aria-labelledby="highest-rated-title">
+                            <div class="admin-rank-head">
+                                <h3 id="highest-rated-title">Highest rated</h3>
+                                <span class="admin-rank-note">Min. 5 ratings</span>
+                            </div>
+                            <div class="admin-rank-list" id="highest-rated-list" role="list"></div>
+                        </section>
+                    </div>
+
+                    <div class="admin-trend">
+                        <div class="admin-trend-head">
+                            <div>
+                                <h3>Engagement trend</h3>
+                                <p>Mock 14-day view activity derived from the sample catalogue.</p>
+                            </div>
+                            <span class="admin-chip" id="trend-chip">14 days</span>
+                        </div>
+                        <div class="admin-sparkline" id="engagement-sparkline" role="img" aria-label="Mock 14-day engagement trend"></div>
+                    </div>
+                    <p class="admin-panel-note">Engagement numbers are fabricated demo data. Real analytics require a backend.</p>
+                </section>
+                </section>
+
+                <section class="admin-tab-panel" id="panel-catalogue" role="tabpanel" aria-labelledby="tab-catalogue" tabindex="0" data-panel="catalogue" hidden>
                 <section class="admin-panel admin-table-panel" aria-labelledby="table-title">
                     <div class="admin-table-head">
                         <div class="admin-table-heading">
@@ -305,15 +409,15 @@
                                     <span class="material-symbols-rounded" aria-hidden="true">close</span>
                                 </button>
                             </div>
-                            <div class="admin-filter">
-                                <label class="admin-sr-only" for="status-filter">Filter by status</label>
+                            <label class="admin-filter">
+                                <span class="admin-sr-only">Filter by status</span>
                                 <select id="status-filter">
                                     <option value="all">All statuses</option>
                                     <option value="published">Published</option>
                                     <option value="review">In review</option>
                                     <option value="draft">Draft</option>
                                 </select>
-                            </div>
+                            </label>
                         </div>
                     </div>
 
@@ -328,6 +432,7 @@
                                     <th scope="col">Type</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Rating</th>
+                                    <th scope="col">Views</th>
                                     <th scope="col"><span class="admin-sr-only">Actions</span></th>
                                 </tr>
                             </thead>
@@ -350,6 +455,245 @@
                         <p id="table-foot-count">Showing 0 titles</p>
                     </div>
                 </section>
+                </section>
+
+                <section class="admin-tab-panel" id="panel-featured" role="tabpanel" aria-labelledby="tab-featured" tabindex="0" data-panel="featured" hidden>
+                    <section class="admin-panel admin-featured-panel" aria-labelledby="featured-title">
+                        <div class="admin-panel-head">
+                            <div>
+                                <p class="admin-eyebrow">HOME CAROUSEL</p>
+                                <h2 id="featured-title">Featured titles</h2>
+                                <p class="admin-panel-description">The featured order is stored separately from the catalogue. Titles need a TMDB ID to export into the main app’s <code>FEATURED_MOVIES</code> format.</p>
+                            </div>
+                            <span class="admin-chip admin-chip-strong" id="featured-count-chip">0 titles</span>
+                        </div>
+
+                        <div class="admin-featured-add">
+                            <label class="admin-field admin-featured-select-field">
+                                <span class="admin-sr-only">Choose a catalogue title to feature</span>
+                                <select id="featured-select" aria-label="Choose a catalogue title to feature">
+                                    <option value="">Choose a catalogue title…</option>
+                                </select>
+                            </label>
+                            <button class="admin-button admin-button-primary admin-button-sm" id="featured-add" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">playlist_add</span>
+                                Add to featured
+                            </button>
+                        </div>
+
+                        <div class="admin-featured-list" id="featured-list" role="list"></div>
+
+                        <div class="admin-empty admin-empty-compact" id="featured-empty" hidden>
+                            <span class="admin-empty-icon material-symbols-rounded" aria-hidden="true">star</span>
+                            <h3>No featured titles</h3>
+                            <p>Add a catalogue title to build the home carousel order.</p>
+                        </div>
+
+                        <div class="admin-panel-actions">
+                            <button class="admin-button admin-button-quiet" id="featured-export" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">download</span>
+                                Export featured JSON
+                            </button>
+                            <button class="admin-button admin-button-quiet" id="featured-sync" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">sync</span>
+                                Write to shared key
+                            </button>
+                        </div>
+                        <p class="admin-panel-note" id="featured-note">Order saved locally. The main app does not read the shared key until it is integrated.</p>
+                    </section>
+                </section>
+
+                <section class="admin-tab-panel" id="panel-moderation" role="tabpanel" aria-labelledby="tab-moderation" tabindex="0" data-panel="moderation" hidden>
+                    <section class="admin-panel admin-moderation-panel" aria-labelledby="moderation-title">
+                        <div class="admin-panel-head">
+                            <div>
+                                <p class="admin-eyebrow">REVIEW WORKFLOW</p>
+                                <h2 id="moderation-title">Moderation queue</h2>
+                                <p class="admin-panel-description">Titles in review or carrying a content flag. Select entries for bulk decisions.</p>
+                            </div>
+                            <span class="admin-chip" id="moderation-count-chip">0 in queue</span>
+                        </div>
+
+                        <div class="admin-moderation-tools">
+                            <label class="admin-check-line">
+                                <input type="checkbox" id="moderation-select-all">
+                                <span>Select all</span>
+                            </label>
+                            <div class="admin-bulk-actions">
+                                <button class="admin-button admin-button-quiet admin-button-sm" id="moderation-approve" type="button" disabled>
+                                    <span class="material-symbols-rounded" aria-hidden="true">done_all</span>
+                                    Approve
+                                </button>
+                                <button class="admin-button admin-button-quiet admin-button-sm" id="moderation-reject" type="button" disabled>
+                                    <span class="material-symbols-rounded" aria-hidden="true">block</span>
+                                    Reject
+                                </button>
+                                <label class="admin-filter admin-filter-sm">
+                                    <span class="admin-sr-only">Flag type for selected titles</span>
+                                    <select id="moderation-flag-type">
+                                        <option value="">Flag type…</option>
+                                        <option value="inappropriate">Inappropriate</option>
+                                        <option value="duplicate">Duplicate</option>
+                                        <option value="spam">Spam</option>
+                                        <option value="copyright">Copyright</option>
+                                    </select>
+                                </label>
+                                <button class="admin-button admin-button-quiet admin-button-sm" id="moderation-flag" type="button" disabled>
+                                    <span class="material-symbols-rounded" aria-hidden="true">flag</span>
+                                    Flag selected
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-moderation-list" id="moderation-list" role="list"></div>
+
+                        <div class="admin-empty admin-empty-compact" id="moderation-empty" hidden>
+                            <span class="admin-empty-icon material-symbols-rounded" aria-hidden="true">verified</span>
+                            <h3>Queue is clear</h3>
+                            <p>No titles are waiting for review or carrying a content flag.</p>
+                        </div>
+                    </section>
+
+                    <section class="admin-panel admin-audit-panel" aria-labelledby="audit-title">
+                        <div class="admin-panel-head">
+                            <div>
+                                <p class="admin-eyebrow">LOCAL AUDIT TRAIL</p>
+                                <h2 id="audit-title">Moderation audit log</h2>
+                                <p class="admin-panel-description">Recent decisions stored in this browser.</p>
+                            </div>
+                            <button class="admin-text-button" id="audit-clear" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                                Clear log
+                            </button>
+                        </div>
+                        <div class="admin-audit-list" id="audit-list" role="log" aria-live="polite"></div>
+                        <div class="admin-empty admin-empty-compact" id="audit-empty" hidden>
+                            <span class="admin-empty-icon material-symbols-rounded" aria-hidden="true">history</span>
+                            <h3>No moderation history</h3>
+                            <p>Approve, reject or flag a title to create the first entry.</p>
+                        </div>
+                    </section>
+                </section>
+
+                <section class="admin-tab-panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" tabindex="0" data-panel="tools" hidden>
+                    <div class="admin-tools-grid">
+                        <section class="admin-panel admin-tools-panel" aria-labelledby="export-title">
+                            <div class="admin-panel-head">
+                                <div>
+                                    <p class="admin-eyebrow">DATA PORTABILITY</p>
+                                    <h2 id="export-title">Export</h2>
+                                    <p class="admin-panel-description">Download the full local dataset or the featured array used by the main app configuration.</p>
+                                </div>
+                            </div>
+                            <div class="admin-tool-actions">
+                                <button class="admin-button admin-button-primary" id="export-catalogue" type="button">
+                                    <span class="material-symbols-rounded" aria-hidden="true">download</span>
+                                    Export catalogue JSON
+                                </button>
+                                <button class="admin-button admin-button-quiet" id="export-featured" type="button">
+                                    <span class="material-symbols-rounded" aria-hidden="true">star</span>
+                                    Export featured
+                                </button>
+                                <button class="admin-button admin-button-quiet" id="copy-featured-snippet" type="button">
+                                    <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
+                                    Copy config snippet
+                                </button>
+                            </div>
+                            <p class="admin-panel-note" id="export-note">Exports include titles, featured order and mock engagement fields.</p>
+                        </section>
+
+                        <section class="admin-panel admin-tools-panel" aria-labelledby="import-title">
+                            <div class="admin-panel-head">
+                                <div>
+                                    <p class="admin-eyebrow">RESTORE DATA</p>
+                                    <h2 id="import-title">Import</h2>
+                                    <p class="admin-panel-description">Load an exported JSON file. Merge keeps existing titles; replace overwrites the local catalogue.</p>
+                                </div>
+                            </div>
+                            <div class="admin-field admin-file-field">
+                                <label for="import-file">Catalogue JSON</label>
+                                <input id="import-file" type="file" accept="application/json,.json" aria-describedby="import-hint import-status">
+                                <p class="admin-field-hint" id="import-hint">Maximum file size: 5 MB.</p>
+                            </div>
+                            <fieldset class="admin-import-mode">
+                                <legend>Import mode</legend>
+                                <label class="admin-check-line">
+                                    <input type="radio" name="import-mode" value="merge" checked>
+                                    <span>Merge with existing catalogue</span>
+                                </label>
+                                <label class="admin-check-line">
+                                    <input type="radio" name="import-mode" value="replace">
+                                    <span>Replace the existing catalogue</span>
+                                </label>
+                            </fieldset>
+                            <div class="admin-tool-actions">
+                                <button class="admin-button admin-button-primary" id="import-start" type="button" disabled>
+                                    <span class="material-symbols-rounded" aria-hidden="true">upload</span>
+                                    Import file
+                                </button>
+                            </div>
+                            <p class="admin-import-status" id="import-status" role="status"></p>
+                        </section>
+
+                        <section class="admin-panel admin-tools-panel" aria-labelledby="tmdb-settings-title">
+                            <div class="admin-panel-head">
+                                <div>
+                                    <p class="admin-eyebrow">TMDB CONNECTION</p>
+                                    <h2 id="tmdb-settings-title">TMDB settings</h2>
+                                    <p class="admin-panel-description">Add a TMDB v4 read access token. It stays in memory for this page session and is never written into browser storage or the catalogue.</p>
+                                </div>
+                                <span class="admin-chip" id="tmdb-status-chip">Not configured</span>
+                            </div>
+                            <div class="admin-field" data-field="tmdb-token">
+                                <label for="tmdb-token">Read access token <span class="admin-optional">(optional)</span></label>
+                                <input
+                                    id="tmdb-token"
+                                    type="password"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    placeholder="Paste a TMDB v4 read access token"
+                                >
+                                <p class="admin-field-hint">This token is cleared when the page reloads. Leave empty to try the API key in <code>config.js</code>. Never use this prototype for production secrets.</p>
+                            </div>
+                            <div class="admin-tool-actions">
+                                <button class="admin-button admin-button-primary" id="tmdb-token-save" type="button">
+                                    <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                                    Use token for this session
+                                </button>
+                                <button class="admin-button admin-button-quiet" id="tmdb-token-clear" type="button">
+                                    <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                                    Clear session token
+                                </button>
+                            </div>
+                            <p class="admin-import-status" id="tmdb-status" role="status"></p>
+                        </section>
+
+                        <section class="admin-panel admin-tools-panel" aria-labelledby="sync-title">
+                            <div class="admin-panel-head">
+                                <div>
+                                    <p class="admin-eyebrow">MAIN APP HANDOFF</p>
+                                    <h2 id="sync-title">Integration status</h2>
+                                    <p class="admin-panel-description">The main app still imports a static featured array from <code>config.js</code>.</p>
+                                </div>
+                            </div>
+                            <dl class="admin-integration-list">
+                                <div>
+                                    <dt>Featured transport key</dt>
+                                    <dd><code>bastet-featured-v1</code></dd>
+                                </div>
+                                <div>
+                                    <dt>Live sync</dt>
+                                    <dd><span class="admin-status-pill is-draft"><span class="admin-status-dot" aria-hidden="true"></span>Not wired</span></dd>
+                                </div>
+                            </dl>
+                            <p class="admin-panel-note">The admin can write the shared key and export a compatible snippet. A live handoff requires a coordinated change to the main app, which is outside this prototype’s scope.</p>
+                            <button class="admin-button admin-button-quiet" id="sync-featured" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">sync</span>
+                                Write featured to shared key
+                            </button>
+                        </section>
+                    </div>
+                </section>
             </main>
 
             <footer class="admin-footer">
@@ -361,7 +705,7 @@
         <!-- ————————————————————————————————————————————————
              Add / edit dialog.
              ———————————————————————————————————————————————— -->
-        <dialog class="admin-dialog" id="movie-dialog" aria-labelledby="movie-dialog-title">
+        <dialog class="admin-dialog admin-dialog-wide" id="movie-dialog" aria-labelledby="movie-dialog-title">
             <form class="admin-dialog-card" id="movie-form" novalidate>
                 <div class="admin-dialog-head">
                     <div>
@@ -374,7 +718,37 @@
                     </button>
                 </div>
 
-                <div class="admin-form-grid">
+                <div class="admin-tmdb-bar">
+                    <div class="admin-field admin-tmdb-id-field" data-field="tmdbId">
+                        <label for="movie-tmdb-id">TMDB ID <span class="admin-optional">(optional)</span></label>
+                        <div class="admin-inline-control">
+                            <input
+                                id="movie-tmdb-id"
+                                name="tmdbId"
+                                type="number"
+                                inputmode="numeric"
+                                min="1"
+                                step="1"
+                                placeholder="e.g. 157336"
+                                aria-describedby="movie-tmdb-hint movie-tmdb-id-error"
+                            >
+                            <button class="admin-button admin-button-quiet admin-button-sm" id="movie-tmdb-fetch" type="button">
+                                <span class="material-symbols-rounded" aria-hidden="true">cloud_download</span>
+                                Fetch
+                            </button>
+                        </div>
+                        <p class="admin-field-hint" id="movie-tmdb-hint">Links this entry to TMDB artwork and main-app export.</p>
+                        <p class="admin-field-error" id="movie-tmdb-id-error" hidden></p>
+                    </div>
+                    <button class="admin-button admin-button-quiet admin-button-sm admin-tmdb-search-button" id="movie-tmdb-search" type="button">
+                        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                        Search TMDB
+                    </button>
+                </div>
+
+                <fieldset class="admin-form-section">
+                    <legend>Core details</legend>
+                    <div class="admin-form-grid">
                     <div class="admin-field admin-field-wide" data-field="title">
                         <label for="movie-title">Title <span class="admin-required" aria-hidden="true">*</span></label>
                         <input
@@ -465,6 +839,87 @@
                         <p class="admin-field-error" id="movie-rating-error" hidden></p>
                     </div>
 
+                    <div class="admin-field" data-field="certification">
+                        <label for="movie-certification">Certification <span class="admin-optional">(optional)</span></label>
+                        <select id="movie-certification" name="certification" aria-describedby="movie-certification-error">
+                            <option value="">Not rated</option>
+                            <option value="G">G</option>
+                            <option value="PG">PG</option>
+                            <option value="PG-13">PG-13</option>
+                            <option value="R">R</option>
+                            <option value="NC-17">NC-17</option>
+                            <option value="U">U</option>
+                            <option value="12">12</option>
+                            <option value="15">15</option>
+                            <option value="18">18</option>
+                            <option value="TV-G">TV-G</option>
+                            <option value="TV-PG">TV-PG</option>
+                            <option value="TV-14">TV-14</option>
+                            <option value="TV-MA">TV-MA</option>
+                        </select>
+                        <p class="admin-field-error" id="movie-certification-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="releaseDate">
+                        <label for="movie-release-date" id="movie-release-label"><span id="movie-release-label-text">Release date</span> <span class="admin-optional">(optional)</span></label>
+                        <input
+                            id="movie-release-date"
+                            name="releaseDate"
+                            type="date"
+                            aria-describedby="movie-release-date-hint movie-release-date-error"
+                        >
+                        <p class="admin-field-hint" id="movie-release-date-hint">Movies use the release date; TV uses the first air date.</p>
+                        <p class="admin-field-error" id="movie-release-date-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="runtime">
+                        <label for="movie-runtime" id="movie-runtime-label"><span id="movie-runtime-label-text">Runtime (min)</span> <span class="admin-optional">(optional)</span></label>
+                        <input
+                            id="movie-runtime"
+                            name="runtime"
+                            type="number"
+                            inputmode="numeric"
+                            min="1"
+                            max="600"
+                            step="1"
+                            placeholder="e.g. 124"
+                            aria-describedby="movie-runtime-error"
+                        >
+                        <p class="admin-field-error" id="movie-runtime-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="seasons" data-tv-only hidden>
+                        <label for="movie-seasons">Seasons <span class="admin-optional">(optional)</span></label>
+                        <input
+                            id="movie-seasons"
+                            name="seasons"
+                            type="number"
+                            inputmode="numeric"
+                            min="1"
+                            max="100"
+                            step="1"
+                            placeholder="e.g. 2"
+                            aria-describedby="movie-seasons-error"
+                        >
+                        <p class="admin-field-error" id="movie-seasons-error" hidden></p>
+                    </div>
+
+                    <div class="admin-field" data-field="episodes" data-tv-only hidden>
+                        <label for="movie-episodes">Episodes <span class="admin-optional">(optional)</span></label>
+                        <input
+                            id="movie-episodes"
+                            name="episodes"
+                            type="number"
+                            inputmode="numeric"
+                            min="1"
+                            max="10000"
+                            step="1"
+                            placeholder="e.g. 16"
+                            aria-describedby="movie-episodes-error"
+                        >
+                        <p class="admin-field-error" id="movie-episodes-error" hidden></p>
+                    </div>
+
                     <div class="admin-field admin-field-wide" data-field="synopsis">
                         <label for="movie-synopsis">Synopsis <span class="admin-optional">(optional)</span></label>
                         <textarea
@@ -478,7 +933,145 @@
                         <p class="admin-field-hint" id="movie-synopsis-hint"><span id="synopsis-count">0</span>/280 characters</p>
                         <p class="admin-field-error" id="movie-synopsis-error" hidden></p>
                     </div>
-                </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="admin-form-section">
+                    <legend>Artwork</legend>
+                    <p class="admin-form-section-note">Paste a TMDB image path such as <code>/abc123.jpg</code> or a valid HTTPS image URL. You can also choose a local file for a data-URL preview (prototype only — use a CDN URL for production).</p>
+                    <div class="admin-art-grid">
+                        <div class="admin-field admin-art-field" data-field="posterPath">
+                            <label for="movie-poster-path">Poster path</label>
+                            <input
+                                id="movie-poster-path"
+                                name="posterPath"
+                                type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder="/abc123.jpg"
+                                aria-describedby="movie-poster-hint movie-poster-path-error"
+                            >
+                            <div class="admin-art-preview is-poster" id="poster-preview" aria-hidden="true">
+                                <span class="material-symbols-rounded">image</span>
+                            </div>
+                            <label class="admin-file-trigger">
+                                <input class="admin-art-file" type="file" accept="image/*" data-art-target="movie-poster-path">
+                                <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+                                Upload image
+                            </label>
+                            <p class="admin-field-hint" id="movie-poster-hint">2:3 portrait. TMDB path, HTTPS URL or local preview.</p>
+                            <p class="admin-field-error" id="movie-poster-path-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field admin-art-field" data-field="backdropPath">
+                            <label for="movie-backdrop-path">Backdrop path</label>
+                            <input
+                                id="movie-backdrop-path"
+                                name="backdropPath"
+                                type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder="/def456.jpg"
+                                aria-describedby="movie-backdrop-hint movie-backdrop-path-error"
+                            >
+                            <div class="admin-art-preview is-backdrop" id="backdrop-preview" aria-hidden="true">
+                                <span class="material-symbols-rounded">landscape</span>
+                            </div>
+                            <label class="admin-file-trigger">
+                                <input class="admin-art-file" type="file" accept="image/*" data-art-target="movie-backdrop-path">
+                                <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+                                Upload image
+                            </label>
+                            <p class="admin-field-hint" id="movie-backdrop-hint">16:9 landscape. TMDB path, HTTPS URL or local preview.</p>
+                            <p class="admin-field-error" id="movie-backdrop-path-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field admin-art-field" data-field="logoPath">
+                            <label for="movie-logo-path">Logo path</label>
+                            <input
+                                id="movie-logo-path"
+                                name="logoPath"
+                                type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder="/logo789.png"
+                                aria-describedby="movie-logo-hint movie-logo-path-error"
+                            >
+                            <div class="admin-art-preview is-logo" id="logo-preview" aria-hidden="true">
+                                <span class="material-symbols-rounded">branding_watermark</span>
+                            </div>
+                            <label class="admin-file-trigger">
+                                <input class="admin-art-file" type="file" accept="image/*" data-art-target="movie-logo-path">
+                                <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+                                Upload image
+                            </label>
+                            <p class="admin-field-hint" id="movie-logo-hint">Transparent logo. TMDB path, HTTPS URL or local preview.</p>
+                            <p class="admin-field-error" id="movie-logo-path-error" hidden></p>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="admin-form-section">
+                    <legend>Cast & external IDs</legend>
+                    <div class="admin-form-grid">
+                        <div class="admin-field admin-field-wide" data-field="cast">
+                            <label for="movie-cast">Cast <span class="admin-optional">(optional)</span></label>
+                            <textarea
+                                id="movie-cast"
+                                name="cast"
+                                rows="2"
+                                placeholder="Actor One, Actor Two"
+                                aria-describedby="movie-cast-hint movie-cast-error"
+                            ></textarea>
+                            <p class="admin-field-hint" id="movie-cast-hint">Separate names with commas. Stored as a list.</p>
+                            <p class="admin-field-error" id="movie-cast-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field" data-field="director">
+                            <label for="movie-director" id="movie-director-label"><span id="movie-director-label-text">Director</span> <span class="admin-optional">(optional)</span></label>
+                            <input
+                                id="movie-director"
+                                name="director"
+                                type="text"
+                                maxlength="100"
+                                autocomplete="off"
+                                placeholder="e.g. Ada Lovelace"
+                                aria-describedby="movie-director-error"
+                            >
+                            <p class="admin-field-error" id="movie-director-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field" data-field="imdb">
+                            <label for="movie-imdb">IMDb ID <span class="admin-optional">(optional)</span></label>
+                            <input
+                                id="movie-imdb"
+                                name="imdb"
+                                type="text"
+                                maxlength="24"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder="tt1234567"
+                                aria-describedby="movie-imdb-error"
+                            >
+                            <p class="admin-field-error" id="movie-imdb-error" hidden></p>
+                        </div>
+
+                        <div class="admin-field" data-field="tvdb">
+                            <label for="movie-tvdb">TVDB ID <span class="admin-optional">(optional)</span></label>
+                            <input
+                                id="movie-tvdb"
+                                name="tvdb"
+                                type="text"
+                                maxlength="24"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                placeholder="e.g. 81189"
+                                aria-describedby="movie-tvdb-error"
+                            >
+                            <p class="admin-field-error" id="movie-tvdb-error" hidden></p>
+                        </div>
+                    </div>
+                </fieldset>
 
                 <p class="admin-form-error" id="movie-form-error" role="alert" hidden></p>
 
@@ -521,6 +1114,60 @@
                         <span id="confirm-action-label">Delete title</span>
                     </button>
                 </div>
+            </div>
+        </dialog>
+
+        <!-- ————————————————————————————————————————————————
+             TMDB search dialog.
+             ———————————————————————————————————————————————— -->
+        <dialog class="admin-dialog admin-dialog-wide admin-tmdb-dialog" id="tmdb-dialog" aria-labelledby="tmdb-dialog-title">
+            <div class="admin-dialog-card">
+                <div class="admin-dialog-head">
+                    <div>
+                        <p class="admin-eyebrow">TMDB LOOKUP</p>
+                        <h2 id="tmdb-dialog-title">Search TMDB</h2>
+                        <p class="admin-dialog-sub">Pick a result to fill the catalogue form with TMDB metadata.</p>
+                    </div>
+                    <button class="admin-icon-button admin-icon-button-solid" id="tmdb-dialog-close" type="button" aria-label="Close TMDB search">
+                        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                    </button>
+                </div>
+
+                <form class="admin-tmdb-search-form" id="tmdb-search-form" novalidate>
+                    <div class="admin-field admin-tmdb-query-field">
+                        <label for="tmdb-query">Title search</label>
+                        <div class="admin-input-icon">
+                            <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                            <input id="tmdb-query" type="search" placeholder="Search movies or TV shows" autocomplete="off" required>
+                        </div>
+                    </div>
+                    <div class="admin-field admin-tmdb-type-field">
+                        <label for="tmdb-type">Type</label>
+                        <select id="tmdb-type">
+                            <option value="multi">Movies &amp; TV</option>
+                            <option value="movie">Movies</option>
+                            <option value="tv">TV shows</option>
+                        </select>
+                    </div>
+                    <button class="admin-button admin-button-primary" id="tmdb-search-submit" type="submit">
+                        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                        Search
+                    </button>
+                </form>
+
+                <p class="admin-import-status" id="tmdb-search-status" role="status"></p>
+                <div class="admin-tmdb-results" id="tmdb-results" role="list"></div>
+
+                <div class="admin-empty admin-empty-compact" id="tmdb-empty" hidden>
+                    <span class="admin-empty-icon material-symbols-rounded" aria-hidden="true">search_off</span>
+                    <h3>No TMDB results yet</h3>
+                    <p>Search for a title, or add a token in Tools if the connection is not configured.</p>
+                </div>
+
+                <p class="admin-dialog-note admin-tmdb-note">
+                    <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                    TMDB requests run directly from this browser. Tokens are stored locally and are not included in exports.
+                </p>
             </div>
         </dialog>
 
