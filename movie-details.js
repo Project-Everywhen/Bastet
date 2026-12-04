@@ -146,6 +146,20 @@ function personDetailsUrl(personId) {
     return url.href;
 }
 
+function productionDetailsUrl(companyId) {
+    const id = Number(companyId);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return "";
+    }
+
+    const url = new URL("production.html", window.location.href);
+    url.searchParams.set("id", String(id));
+    url.searchParams.set("fromId", String(mediaId));
+    url.searchParams.set("fromType", mediaType);
+    return url.href;
+}
+
 function displayDate(value, options = {}) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return "";
@@ -321,6 +335,12 @@ function renderProduction(companies) {
     availableCompanies.forEach(company => {
         const item = document.createElement("li");
         item.className = "md-production-item";
+        const companyUrl = productionDetailsUrl(company.id);
+        const logoContent = document.createDocumentFragment();
+        const fallback = document.createElement("span");
+        fallback.className = "md-production-name";
+        fallback.textContent = company.name;
+        fallback.hidden = Boolean(company.logo_path);
 
         if (company.logo_path) {
             const logo = document.createElement("img");
@@ -329,18 +349,25 @@ function renderProduction(companies) {
             logo.loading = "lazy";
             logo.decoding = "async";
             logo.onerror = () => {
-                logo.remove();
-                const fallback = document.createElement("span");
-                fallback.className = "md-production-name";
-                fallback.textContent = company.name;
-                item.append(fallback);
+                logo.hidden = true;
+                fallback.hidden = false;
             };
-            item.append(logo);
+            logoContent.append(logo);
+        }
+        logoContent.append(fallback);
+
+        if (companyUrl) {
+            const link = document.createElement("a");
+            link.className = "md-production-link";
+            link.href = companyUrl;
+            link.setAttribute(
+                "aria-label",
+                t("View production company {title}", { title: company.name })
+            );
+            link.append(logoContent);
+            item.append(link);
         } else {
-            const fallback = document.createElement("span");
-            fallback.className = "md-production-name";
-            fallback.textContent = company.name;
-            item.append(fallback);
+            item.append(logoContent);
         }
 
         elements.production.append(item);
