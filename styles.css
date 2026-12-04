@@ -290,7 +290,14 @@ button {
     display: block;
     width: 24px;
     height: 24px;
-    object-fit: contain;
+    background-color: var(--accent);
+    transition: background-color var(--motion-duration-short4) var(--motion-ease-standard);
+    -webkit-mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
+    mask: url("assets/images/bastet-logo.svg") center / contain no-repeat;
+}
+
+html[data-theme="white"] .brand-mark span.brand-logo {
+    background-color: var(--text-nav);
 }
 
 /* Navigation layout: main group takes all free space between the
@@ -692,9 +699,9 @@ button {
 
 h1 {
     margin: 0 0 22px;
-    font-family: "Bodoni 72", "Didot", "Times New Roman", serif;
+    font-family: "Google Sans Flex", "Product Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: clamp(64px, 7.6vw, 112px);
-    font-weight: 700;
+    font-weight: 1000;
     letter-spacing: -0.075em;
     line-height: 0.98;
     color: var(--text-display);
@@ -1056,6 +1063,29 @@ h1 {
     aspect-ratio: 2 / 3;
     border-radius: 8px;
     background: var(--surface-placeholder);
+}
+
+.media-art-link {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+}
+
+.media-art-link:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: -3px;
+}
+
+.media-card-details h3 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.media-card-details h3 a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .media-card--continue .media-art {
@@ -1658,6 +1688,7 @@ h1 {
 
     .media-card,
     .media-image,
+    .brand-logo,
     .hero.is-transitioning-out .hero-copy--outgoing,
     .hero.is-drag-snapping .hero-copy,
     .hero.is-drag-snapping::before,

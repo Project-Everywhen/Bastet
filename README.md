@@ -12,11 +12,11 @@ This version keeps the project in plain HTML, CSS and JavaScript modules. It loa
 
 ## Settings preferences
 
-Settings are handled by `settings.js`, which `index.html` loads after `app.js`. Preference reads and writes are centralized in `storage.js` and use the shared `bastet.preferences.v1` storage contract. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are local to the browser and are not synced to an account. Selecting a preset theme previews it immediately; **Save changes** persists it. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored. Preference changes made in another tab are applied locally through the shared storage change event.
+Settings are handled by `settings.js`, which `index.html` loads after `app.js`. Preference reads and writes are centralized in `storage.js` and use the shared `bastet.preferences.v1` storage contract. Preferences (theme color, custom accent, recent custom colors, playback switches, language/subtitles/caption style, privacy and account toggles) are local to the browser and are not synced to an account. The display language translates the application interface into English, Spanish, French, German, Hindi or Malayalam; media metadata continues to use the configured `TMDB_LANGUAGE`. Selecting a preset theme previews it immediately; **Save changes** persists it. The Custom tile opens a color dialog with a live preview, recent colors, hue/saturation/brightness sliders and a hex field. **Save theme** applies that accent to the page and **Save changes** persists it. Reset restores the markup defaults (White, the default custom color and the starter recent colors) but does not save them until **Save changes** is selected. Older stored `appearance` values are ignored. Preference changes made in another tab are applied locally through the shared storage change event.
 
-The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
+The app stays on its dark palette. The selected theme only changes the accent used by primary actions, active navigation, progress fills, the logo mask and similar highlights. `settings.js` writes the choice to `data-theme` on `<html>` and CSS provides the matching accent tokens.
 
-The Library reads the watchlist and viewing history through `storage.js`. Titles can be added or removed from the featured title and poster cards. History can be displayed and cleared, but it is not populated until playback is integrated.
+The Library reads the watchlist and viewing history through `storage.js`. Titles can be added to or removed from the watchlist from the featured title or a title's details page. History can be displayed and cleared, but it is not populated until playback is integrated.
 
 ## Choosing the featured movies
 
@@ -33,6 +33,12 @@ Featured artwork crossfades over 550ms while the old and new hero copy move subt
 
 The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback progress yet; it will later come from Bastet's API/database.
 
+Movie and TV poster cards open `movie.html` with the selected TMDB ID and media type. The details page requests the title, title images/logos, credits, videos, recommendations, and release ratings together through the shared TMDB client. A matching title logo is shown in the hero when TMDB provides one; the text title remains as a fallback. Watchlist actions use the same `storage.js` contract as the rest of the app. Full-title playback is not available in this prototype, so the Play control is intentionally disabled; available YouTube trailers can be previewed from the page.
+
+On the details page, the hero backdrop and its scrim progressively soften as the user scrolls past the banner; the title and controls remain sharp. The effect is disabled when reduced motion is requested.
+
+Cast and director links open `person.html` with TMDB biography, profile, and combined film/TV credits. The person page shows popular and recent credits as poster carousels linking back to the corresponding movie or TV details.
+
 ## How the image loading works
 
 - `/{mediaType}/{id}?append_to_response=images&include_image_language=en,null` (i.e. `/movie/{id}` or `/tv/{id}`) returns title metadata together with its image arrays.
@@ -40,7 +46,8 @@ The `CONTINUE_WATCHING` array is demo data. Its progress is not real playback pr
 - `https://image.tmdb.org/t/p/w1280{backdrop_path}` and `.../w500{logo_path}` turn TMDB image paths into usable URLs.
 - `/trending/all/week` provides combined movie + TV posters in the Trending Now shelf (filtered to entries with `media_type` of `movie`/`tv` and a `poster_path`).
 - `/discover/movie?sort_by=primary_release_date.desc&watch_region={WATCH_REGION}&with_watch_monetization_types=flatrate` powers the New on Streaming shelf — the API behind the website's `discover_preset=new-on-streaming` view, limited to already-released titles. Change `WATCH_REGION` in `config.js` to retarget it.
-- `/search/multi` powers the `#search` view: debounced live search across movies and TV, reusing the shelf cards (posters only, top 18).
+- `/discover/movie` powers Browse Movies with server-side genre (`with_genres`), original-language (`with_original_language`), release-date bounds (`primary_release_date.gte` / `.lte`), minimum rating (`vote_average.gte` and `vote_count.gte`), sort (`sort_by`) and page parameters. Genre choices come from `/genre/movie/list`; language names come from `/configuration/languages`.
+- `/search/movie` powers debounced title search on `#search`, with its native `query`, `primary_release_year` and `page` parameters. TMDB does not accept genre, original-language, rating or user-selected sorting parameters on this endpoint; those filters/order are applied to the returned search page and the interface notes this limitation. Search and browse state is kept in URL parameters (`q`, `genre`, `language`, `year`, `rating`, `sort`, `page`).
 
 ## Theming
 
@@ -52,7 +59,7 @@ All colors live as CSS custom properties in `:root` (`styles.css`), grouped as:
 - `--text-*` — text ramp from primary to separator.
 - `--line-frost`, `--control-frost`, `--track-frost`, `--dot-idle`, `--tint-*`, `--scrim-*`, `--shadow-*` — translucent layers.
 
-Theme presets live in `html[data-theme="crimson"]`, `ocean`, `violet`, `emerald`, `amber` and `rose` blocks and override only the three accent tokens, so no per-component edits are needed. The Custom theme reads `--custom-accent`, `--custom-accent-ink` and `--custom-accent-hover`; `settings.js` derives readable ink and a hover shade from the chosen color and sets those variables on `<html>`. Very dark custom colors are lifted toward white until the accent remains visible on the dark canvas. Two exceptions can't read page variables: the `theme-color` meta tag in `index.html` (keep it in sync with `--bg` manually) and `bastet-logo.svg` colors (it's loaded via `<img>`; inline it if it ever needs theming).
+Theme presets live in `html[data-theme="crimson"]`, `ocean`, `violet`, `emerald`, `amber` and `rose` blocks and override only the three accent tokens, so no per-component edits are needed. The Custom theme reads `--custom-accent`, `--custom-accent-ink` and `--custom-accent-hover`; `settings.js` derives readable ink and a hover shade from the chosen color and sets those variables on `<html>`. Very dark custom colors are lifted toward white until the accent remains visible on the dark canvas. The navigation logo uses `bastet-logo.svg` as a CSS mask colored by `--accent`; the browser-tab favicon remains the authored SVG color. The `theme-color` meta tag in `index.html` cannot read page variables (keep it in sync with `--bg` manually).
 
 ## Important credential note
 

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en" data-theme="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080909">
+  <meta name="description" content="Bastet — movie details, cast and trailers.">
+  <link rel="icon" type="image/x-icon" href="assets/images/bastet-logo.svg">
+  <title>Title details — Bastet</title>
+  <link rel="preconnect" href="https://api.themoviedb.org">
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,arrow_back,bookmark_add,bookmark_added,close,error,favorite,home,person,play_arrow,search,settings,star&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght@25..151,1..1000&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="movie-details.css">
+  <script type="module" src="movie-details.js"></script>
+</head>
+<body class="md-page">
+  <aside class="sidebar">
+    <a class="brand-mark" href="index.html#home" aria-label="Bastet home">
+      <img src="assets/images/bastet-logo.svg" alt="" class="brand-logo">
+    </a>
+    <nav class="nav-icons" aria-label="Main navigation">
+      <a href="index.html#home" aria-label="Home" title="Home">
+        <span class="material-symbols-rounded" aria-hidden="true">home</span>
+        <span class="nav-label" aria-hidden="true">Home</span>
+      </a>
+      <a href="index.html#search" aria-label="Search" title="Search">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        <span class="nav-label" aria-hidden="true">Search</span>
+      </a>
+      <a href="index.html#library" aria-label="Library" title="Library">
+        <span class="material-symbols-rounded" aria-hidden="true">favorite</span>
+        <span class="nav-label" aria-hidden="true">Library</span>
+      </a>
+    </nav>
+    <div class="nav-icons-bottom">
+      <a id="settings-link" href="index.html#settings" aria-label="Settings" title="Settings">
+        <span class="material-symbols-rounded" aria-hidden="true">settings</span>
+        <span class="nav-label" aria-hidden="true">Settings</span>
+      </a>
+      <a href="index.html#profile" aria-label="Profile" title="Profile">
+        <span class="material-symbols-rounded" aria-hidden="true">account_circle</span>
+        <span class="nav-label" aria-hidden="true">Profile</span>
+      </a>
+    </div>
+  </aside>
+
+  <img id="md-backdrop-blur" class="md-backdrop-blur" alt="" aria-hidden="true" hidden>
+  <div class="md-backdrop-scrim" aria-hidden="true"></div>
+
+  <main class="page-content md-page-content">
+    <a class="md-back" href="index.html#home">
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+      <span>Back</span>
+    </a>
+
+    <div id="md-loading" class="md-loading" role="status" aria-live="polite">
+      <span class="md-skeleton md-skeleton-title"></span>
+      <span class="md-skeleton md-skeleton-meta"></span>
+      <span class="md-skeleton md-skeleton-copy"></span>
+      <span class="md-skeleton md-skeleton-copy"></span>
+      <span class="md-skeleton md-skeleton-action"></span>
+      <span class="md-sr-only">Loading title details…</span>
+    </div>
+
+    <section id="md-error" class="md-error" role="alert" hidden>
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <h1>We couldn’t load this title</h1>
+      <p id="md-error-message">Check your connection and try again.</p>
+      <div class="md-error-actions">
+        <button id="md-retry" class="md-button md-button-primary" type="button">Try again</button>
+        <a class="md-button md-button-quiet" href="index.html#home">Back to discover</a>
+      </div>
+    </section>
+
+    <article id="md-detail" class="md-detail" hidden>
+      <header class="md-hero">
+        <div class="md-hero-visual" aria-hidden="true">
+          <img id="md-hero-backdrop" class="md-hero-backdrop" alt="" fetchpriority="high">
+          <div class="md-hero-scrim"></div>
+        </div>
+        <div class="md-hero-copy">
+          <h1 id="md-title" class="md-title">
+            <img id="md-title-logo" class="md-title-logo" alt="" hidden>
+            <span id="md-title-text"></span>
+          </h1>
+          <p class="md-meta">
+            <span id="md-year"></span>
+            <span id="md-rating-wrap" class="md-meta-item" hidden>
+              <span class="md-meta-separator" aria-hidden="true">•</span>
+              <span class="md-rating"><span class="material-symbols-rounded md-rating-star" aria-hidden="true">star</span><span id="md-rating"></span></span>
+            </span>
+            <span id="md-genres-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-genres" class="md-genres"></span></span>
+            <span id="md-runtime-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-runtime"></span></span>
+            <span id="md-certification-wrap" class="md-meta-item" hidden><span class="md-meta-separator" aria-hidden="true">•</span><span id="md-certification" class="md-certification"></span></span>
+          </p>
+          <p id="md-overview" class="md-overview"></p>
+          <div class="md-actions">
+            <button class="md-button md-button-primary md-play" type="button" disabled aria-describedby="md-playback-note">
+              <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
+              Play
+            </button>
+            <button id="md-watchlist" class="md-button md-button-quiet" type="button" aria-pressed="false">
+              <span id="md-watchlist-icon" class="material-symbols-rounded" aria-hidden="true">bookmark_add</span>
+              <span id="md-watchlist-label">Watchlist</span>
+            </button>
+          </div>
+          <p id="md-playback-note" class="md-playback-note">Playback isn’t configured in this prototype.</p>
+          <p id="md-watchlist-status" class="md-sr-only" role="status" aria-live="polite"></p>
+        </div>
+      </header>
+
+      <div class="md-body">
+        <section id="md-production-section" class="md-section" aria-labelledby="md-production-heading" hidden>
+          <h2 id="md-production-heading">Production</h2>
+          <ul id="md-production" class="md-production"></ul>
+        </section>
+
+        <section class="md-section" aria-labelledby="md-cast-heading">
+          <h2 id="md-cast-heading">Cast &amp; Crew</h2>
+          <ul id="md-cast" class="md-cast"></ul>
+          <p id="md-cast-empty" class="md-empty" hidden>Cast information isn’t available.</p>
+        </section>
+
+        <section class="md-section" aria-labelledby="md-trailers-heading">
+          <div class="md-section-heading">
+            <h2 id="md-trailers-heading">Trailers</h2>
+            <label id="md-video-filter-wrap" class="md-video-filter" hidden>
+              <span class="md-sr-only">Filter videos by type</span>
+              <select id="md-video-filter" aria-label="Filter videos by type"></select>
+            </label>
+          </div>
+          <div id="md-trailers" class="md-trailers"></div>
+          <p id="md-trailers-empty" class="md-empty" hidden>No trailers or videos are available.</p>
+        </section>
+
+        <section class="md-section md-facts-section" aria-labelledby="md-facts-heading">
+          <h2 id="md-facts-heading"><span id="md-facts-kind">Movie</span> Details</h2>
+          <dl id="md-facts" class="md-facts"></dl>
+        </section>
+
+        <section class="md-section" aria-labelledby="md-more-heading">
+          <h2 id="md-more-heading">More Like This</h2>
+          <div id="md-recommendations" class="md-recommendations"></div>
+          <p id="md-recommendations-empty" class="md-empty" hidden>No recommendations are available.</p>
+        </section>
+        <footer class="md-attribution">
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">Powered by TMDB</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+
+  <dialog id="md-trailer-dialog" class="md-trailer-dialog" aria-labelledby="md-trailer-title">
+    <div class="md-trailer-panel">
+      <div class="md-trailer-heading">
+        <h2 id="md-trailer-title"></h2>
+        <button id="md-trailer-close" class="md-icon-button" type="button" aria-label="Close trailer">
+          <span class="material-symbols-rounded" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="md-trailer-frame-wrap">
+        <iframe id="md-trailer-frame" title="YouTube trailer player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
