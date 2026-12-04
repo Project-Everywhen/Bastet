@@ -1968,7 +1968,6 @@ bindLibraryControls();
 navigateToCurrentView();
 
 const searchInput = document.querySelector("#search-input");
-const searchStatus = document.querySelector("#search-status");
 const searchClear = document.querySelector("#search-clear");
 
 // Discover catalog (lives inside the search view): live TMDB catalog with
@@ -2272,10 +2271,6 @@ function syncMovieBrowseControls() {
         ? "Search results"
         : "Browse";
     discoverRoot.querySelector("#search-filter-note").hidden = !searching;
-    searchStatus.hidden = !searching;
-    if (!searching) {
-        searchStatus.textContent = "";
-    }
 
     renderMovieBrowseChips();
 }
@@ -2430,10 +2425,6 @@ async function loadMovieBrowseResults() {
     empty.hidden = true;
     errorMessage.hidden = true;
     count.textContent = "Loading movies…";
-    if (movieBrowseState.query) {
-        searchStatus.hidden = false;
-        searchStatus.textContent = `Searching for “${movieBrowseState.query}”…`;
-    }
 
     try {
         await Promise.all([loadMovieGenreOptions(), loadMovieLanguageOptions()]);
@@ -2516,8 +2507,6 @@ async function loadMovieBrowseResults() {
                 : "Try changing your filters to find movies.";
 
         if (movieBrowseState.query) {
-            searchStatus.textContent =
-                `Showing ${results.length} matching ${results.length === 1 ? "movie" : "movies"} on page ${movieBrowseState.page} of ${totalPages}.`;
             discoverRoot.querySelector("#search-filter-note").hidden = false;
         } else {
             discoverRoot.querySelector("#search-filter-note").hidden = true;
@@ -2537,9 +2526,6 @@ async function loadMovieBrowseResults() {
         discoverRoot.querySelector("#page-status").textContent = "Pages unavailable";
         discoverRoot.querySelector("#previous-page").disabled = true;
         discoverRoot.querySelector("#next-page").disabled = true;
-        if (movieBrowseState.query) {
-            searchStatus.textContent = "Unable to search right now. Try again.";
-        }
     }
 }
 

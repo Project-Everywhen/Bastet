@@ -499,12 +499,6 @@ html[data-theme="white"] .brand-mark span.brand-logo {
     background: var(--control-frost-hover);
 }
 
-.search-status {
-    margin: 12px 24px 16px;
-    color: var(--text-muted);
-    font-size: 13px;
-}
-
 .search-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -1574,10 +1568,6 @@ h1 {
 
     .page-header {
         padding: 20px 16px 16px;
-    }
-
-    .search-status {
-        margin: 12px 16px 16px;
     }
 
     .search-grid {
