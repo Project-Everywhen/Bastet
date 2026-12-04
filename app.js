@@ -2918,6 +2918,8 @@ function syncMovieBrowseControls() {
 
     input.value = movieBrowseState.query;
     clearButton.hidden = !movieBrowseState.query;
+    discoverRoot.querySelector("#filter-genre-label").textContent =
+        searching ? t("Movie genre") : "Genre";
     filterGenre.value = movieBrowseState.genre;
     filterLanguage.value = movieBrowseState.language;
     filterYear.value = movieBrowseState.year;
@@ -2944,9 +2946,10 @@ function renderMovieBrowseChips() {
     const filters = [];
 
     if (movieBrowseState.genre) {
+        const genreLabel = movieBrowseState.query ? t("Movie genre") : "Genre";
         filters.push({
             key: "genre",
-            label: `Genre: ${discoverGenreName(movieBrowseState.genre) || "Selected"}`
+            label: `${genreLabel}: ${discoverGenreName(movieBrowseState.genre) || "Selected"}`
         });
     }
     if (movieBrowseState.language) {
@@ -3001,6 +3004,7 @@ function filterAndSortSearchPage(results) {
     const matching = filterReleasedTitles(results).filter(media => {
         if (
             movieBrowseState.genre &&
+            media.media_type !== "tv" &&
             !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
         ) {
             return false;
@@ -3088,7 +3092,7 @@ async function loadMovieBrowseResults() {
     grid.setAttribute("aria-busy", "true");
     empty.hidden = true;
     errorMessage.hidden = true;
-    count.textContent = "Loading movies…";
+    count.textContent = movieBrowseState.query ? t("Loading…") : "Loading movies…";
 
     try {
         await Promise.all([loadMovieGenreOptions(), loadMovieLanguageOptions()]);
@@ -3105,11 +3109,8 @@ async function loadMovieBrowseResults() {
         let endpoint;
 
         if (movieBrowseState.query) {
-            endpoint = "/search/movie";
+            endpoint = "/search/multi";
             params.query = movieBrowseState.query;
-            if (movieBrowseState.year) {
-                params.primary_release_year = movieBrowseState.year;
-            }
         } else {
             endpoint = "/discover/movie";
             params.sort_by = movieBrowseState.sort;
@@ -3150,10 +3151,10 @@ async function loadMovieBrowseResults() {
             return;
         }
 
-        const pageResults = filterReleasedTitles(data.results);
         const results = movieBrowseState.query
-            ? filterAndSortSearchPage(pageResults)
-            : pageResults;
+            ? filterAndSortSearchPage((Array.isArray(data.results) ? data.results : [])
+                .filter(media => media?.media_type === "movie" || media?.media_type === "tv"))
+            : filterReleasedTitles(data.results);
 
         results.forEach((media, index) => {
             const card = createDiscoverCard(media);
@@ -3169,10 +3170,13 @@ async function loadMovieBrowseResults() {
         updateMoviePagination(totalPages);
         empty.hidden = results.length !== 0;
         discoverRoot.querySelector("#empty-state-title").textContent =
-            movieBrowseState.query ? "No matching movies on this page" : "No movies found";
+            movieBrowseState.query
+                ? t("No matching titles on this page")
+                : "No movies found";
         discoverRoot.querySelector("#empty-state-message").textContent =
             movieBrowseState.query
-                ? "Try another title or adjust the filters. Search filters apply to each page of title matches."
+                ? "Try another title or adjust the filters. Genre filters apply to movies; " +
+                    "other search filters apply to each page of title matches."
                 : "Try changing your filters to find movies.";
 
     } catch (error) {
@@ -3180,11 +3184,17 @@ async function loadMovieBrowseResults() {
             return;
         }
 
-        console.error("Could not load movie results:", error);
+        console.error(
+            movieBrowseState.query ? "Could not load search results:" : "Could not load movie results:",
+            error
+        );
         grid.setAttribute("aria-busy", "false");
-        count.textContent = "Unable to load movies.";
-        errorMessage.textContent =
-            "Movie results could not be loaded. Check your connection and try again.";
+        count.textContent = movieBrowseState.query
+            ? t("Unable to load titles right now.")
+            : "Unable to load movies.";
+        errorMessage.textContent = movieBrowseState.query
+            ? t("Unable to reach TMDB right now.")
+            : "Movie results could not be loaded. Check your connection and try again.";
         errorMessage.hidden = false;
         empty.hidden = true;
         discoverRoot.querySelector("#page-status").textContent = "Pages unavailable";
