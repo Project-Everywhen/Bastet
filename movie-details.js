@@ -15,6 +15,7 @@ const mediaType = params.get("type");
 const validRequest = Number.isSafeInteger(mediaId) &&
     mediaId > 0 &&
     ["movie", "tv"].includes(mediaType);
+const MAX_HERO_SCROLL_BLUR_PX = 14;
 
 const elements = {
     loading: document.querySelector("#md-loading"),
@@ -22,7 +23,9 @@ const elements = {
     errorMessage: document.querySelector("#md-error-message"),
     retry: document.querySelector("#md-retry"),
     detail: document.querySelector("#md-detail"),
+    hero: document.querySelector(".md-hero"),
     backdrop: document.querySelector("#md-backdrop-blur"),
+    heroVisual: document.querySelector(".md-hero-visual"),
     heroBackdrop: document.querySelector("#md-hero-backdrop"),
     title: document.querySelector("#md-title"),
     titleLogo: document.querySelector("#md-title-logo"),
@@ -60,8 +63,27 @@ const elements = {
 
 let movie = null;
 let videos = [];
+let heroBlurFrame = 0;
 
 applyStoredPreferences();
+
+function updateHeroScrollBlur() {
+    if (heroBlurFrame || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+    }
+
+    heroBlurFrame = window.requestAnimationFrame(() => {
+        heroBlurFrame = 0;
+        const bounds = elements.hero.getBoundingClientRect();
+        if (!bounds.height) {
+            return;
+        }
+
+        const progress = Math.min(Math.max(-bounds.top / bounds.height, 0), 1);
+        const blur = progress * MAX_HERO_SCROLL_BLUR_PX;
+        elements.heroVisual.style.setProperty("--md-hero-scroll-blur", `${blur.toFixed(2)}px`);
+    });
+}
 
 function mediaTitle(item) {
     return item?.title || item?.name || t("Untitled");
@@ -577,6 +599,7 @@ function renderDetails(details) {
     elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
+    updateHeroScrollBlur();
 }
 
 async function loadDetails() {
@@ -607,6 +630,8 @@ async function loadDetails() {
 
 elements.retry.addEventListener("click", loadDetails);
 elements.videoFilter.addEventListener("change", renderVideos);
+window.addEventListener("scroll", updateHeroScrollBlur, { passive: true });
+window.addEventListener("resize", updateHeroScrollBlur);
 elements.watchlist.addEventListener("click", () => {
     if (!movie) {
         return;

@@ -141,10 +141,18 @@
   padding: clamp(112px, 15vh, 160px) clamp(24px, 5vw, 76px) clamp(72px, 9vh, 100px);
 }
 
+.md-hero-visual {
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(var(--md-hero-scroll-blur, 0px));
+}
+
 .md-hero-backdrop {
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -155,7 +163,7 @@
 .md-hero-scrim {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   background:
     linear-gradient(90deg, var(--scrim-1) 0%, var(--scrim-2) 38%, var(--scrim-3) 78%, var(--scrim-4) 100%),
     linear-gradient(0deg, var(--bg) 0%, rgba(var(--bg-rgb), .46) 16%, transparent 64%);
@@ -420,6 +428,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .md-hero-visual { filter: none; }
   .md-page *,
   .md-page *::before,
   .md-page *::after {
