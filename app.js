@@ -27,6 +27,7 @@ import {
     resetSidebarNavigation
 } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
+import { getTypoRecoveryQuery, rankSearchResults } from "./search-utils.js";
 
 const appPageLoader = document.querySelector("#app-page-loader");
 const appPageLoaderLabel = document.querySelector("#app-page-loader-label");
@@ -3158,49 +3159,59 @@ function updateMoviePagination(totalPages) {
 }
 
 function filterAndSortSearchPage(results) {
-    const matching = filterReleasedTitles(results).filter(media => {
-        if (
-            movieBrowseState.genre &&
-            media.media_type !== "tv" &&
-            !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
-        ) {
-            return false;
-        }
-        if (
-            movieBrowseState.language &&
-            media.original_language !== movieBrowseState.language
-        ) {
-            return false;
-        }
-        if (
-            movieBrowseState.year &&
-            !(media.release_date || media.first_air_date || "")
-                .startsWith(`${movieBrowseState.year}-`)
-        ) {
-            return false;
-        }
+    const matching = rankSearchResults(filterReleasedTitles(results), movieBrowseState.query)
+        .filter(({ media }) => {
+            if (
+                movieBrowseState.genre &&
+                media.media_type !== "tv" &&
+                !(media.genre_ids || []).includes(Number(movieBrowseState.genre))
+            ) {
+                return false;
+            }
+            if (
+                movieBrowseState.language &&
+                media.original_language !== movieBrowseState.language
+            ) {
+                return false;
+            }
+            if (
+                movieBrowseState.year &&
+                !(media.release_date || media.first_air_date || "")
+                    .startsWith(`${movieBrowseState.year}-`)
+            ) {
+                return false;
+            }
 
-        const rating = Number(media.vote_average);
-        return !movieBrowseState.rating ||
-            (Number.isFinite(rating) && rating > 0 && rating >= movieBrowseState.rating);
-    });
+            const rating = Number(media.vote_average);
+            return !movieBrowseState.rating ||
+                (Number.isFinite(rating) && rating > 0 && rating >= movieBrowseState.rating);
+        });
     const [field, direction] = movieBrowseState.sort.split(".");
     const multiplier = direction === "asc" ? 1 : -1;
 
     return matching.sort((left, right) => {
+        if (left.rank !== right.rank) {
+            return left.rank - right.rank;
+        }
+        if (left.distance !== right.distance) {
+            return left.distance - right.distance;
+        }
+
+        const leftMedia = left.media;
+        const rightMedia = right.media;
         let leftValue;
         let rightValue;
 
         if (field === "title") {
-            return (left.title || left.name || "")
-                .localeCompare(right.title || right.name || "") * multiplier;
+            return (leftMedia.title || leftMedia.name || "")
+                .localeCompare(rightMedia.title || rightMedia.name || "") * multiplier;
         }
         if (field === "primary_release_date") {
-            leftValue = left.release_date || left.first_air_date || "";
-            rightValue = right.release_date || right.first_air_date || "";
+            leftValue = leftMedia.release_date || leftMedia.first_air_date || "";
+            rightValue = rightMedia.release_date || rightMedia.first_air_date || "";
         } else {
-            leftValue = Number(left[field]) || 0;
-            rightValue = Number(right[field]) || 0;
+            leftValue = Number(leftMedia[field]) || 0;
+            rightValue = Number(rightMedia[field]) || 0;
         }
 
         if (!leftValue && rightValue) {
@@ -3210,7 +3221,7 @@ function filterAndSortSearchPage(results) {
             return -1;
         }
         return (leftValue > rightValue ? 1 : leftValue < rightValue ? -1 : 0) * multiplier;
-    });
+    }).map(({ media }) => media);
 }
 
 function getCachedMovieBrowseResults(endpoint, params) {
@@ -3298,9 +3309,34 @@ async function loadMovieBrowseResults() {
             }
         }
 
-        const data = await getCachedMovieBrowseResults(endpoint, params);
+        let data = await getCachedMovieBrowseResults(endpoint, params);
         if (requestId !== movieBrowseRequestId) {
             return;
+        }
+
+        if (
+            movieBrowseState.query &&
+            rankSearchResults(Array.isArray(data.results) ? data.results : [], movieBrowseState.query).length === 0
+        ) {
+            const recoveryQuery = getTypoRecoveryQuery(movieBrowseState.query);
+            if (recoveryQuery) {
+                const recoveryData = await getCachedMovieBrowseResults(endpoint, {
+                    ...params,
+                    query: recoveryQuery
+                });
+                if (requestId !== movieBrowseRequestId) {
+                    return;
+                }
+
+                if (
+                    rankSearchResults(
+                        Array.isArray(recoveryData.results) ? recoveryData.results : [],
+                        movieBrowseState.query
+                    ).length > 0
+                ) {
+                    data = recoveryData;
+                }
+            }
         }
 
         const totalPages = Math.max(
@@ -3316,8 +3352,7 @@ async function loadMovieBrowseResults() {
         }
 
         const results = movieBrowseState.query
-            ? filterAndSortSearchPage((Array.isArray(data.results) ? data.results : [])
-                .filter(media => media?.media_type === "movie" || media?.media_type === "tv"))
+            ? filterAndSortSearchPage(Array.isArray(data.results) ? data.results : [])
             : filterReleasedTitles(data.results);
 
         results.forEach((media, index) => {
