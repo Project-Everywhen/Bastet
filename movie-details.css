@@ -48,15 +48,6 @@
   backdrop-filter: blur(var(--md-page-scroll-blur, 0px));
 }
 
-@media (min-width: 769px) {
-  .md-backdrop-blur {
-    right: 0;
-    left: auto;
-    width: min(100%, 177.78svh);
-    object-position: right center;
-  }
-}
-
 .md-back {
   position: absolute;
   z-index: 4;
@@ -217,39 +208,7 @@
   filter: brightness(.82);
 }
 
-@media (min-width: 769px) {
-  .md-hero-trailer {
-    inset: 0 0 0 auto;
-    width: min(100%, 146svh);
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
-  }
-  .md-hero-trailer::before {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(
-      90deg,
-      var(--bg) 0%,
-      var(--scrim-1) 12%,
-      var(--scrim-2) 34%,
-      var(--scrim-3) 62%,
-      var(--scrim-4) 86%,
-      transparent 100%
-    );
-    content: "";
-    pointer-events: none;
-  }
-  .md-hero-trailer iframe {
-    right: 0;
-    left: auto;
-    transform: translateY(-50%);
-  }
-}
-
 .md-hero-copy {
-  position: relative;
-  z-index: 2;
   width: min(760px, 68%);
   text-shadow: 0 2px 18px var(--shadow-text);
 }
