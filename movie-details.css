@@ -81,29 +81,9 @@
   outline-offset: 4px;
 }
 
-.md-loading,
 .md-error {
   width: min(100% - 48px, 1100px);
   margin: clamp(110px, 18vh, 180px) auto 64px;
-}
-
-.md-loading { display: grid; gap: 17px; }
-.md-skeleton {
-  display: block;
-  height: 14px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--surface-placeholder), var(--surface-control), var(--surface-placeholder));
-  background-size: 200% 100%;
-  animation: md-skeleton-shimmer 1.6s linear infinite;
-}
-.md-skeleton-title { width: min(68%, 520px); height: clamp(42px, 7vw, 82px); border-radius: 12px; }
-.md-skeleton-meta { width: min(34%, 260px); }
-.md-skeleton-copy { width: min(70%, 580px); }
-.md-skeleton-copy:last-of-type { width: min(52%, 420px); }
-.md-skeleton-action { width: min(44%, 340px); height: 46px; margin-top: 12px; }
-
-@keyframes md-skeleton-shimmer {
-  to { background-position: -200% 0; }
 }
 
 .md-error {
@@ -162,7 +142,6 @@
 }
 
 .md-detail[hidden],
-.md-loading[hidden],
 .md-error[hidden] { display: none; }
 
 .md-hero {
@@ -690,7 +669,6 @@
   .md-back { top: 16px; }
   .md-backdrop-blur,
   .md-backdrop-scrim { display: none; }
-  .md-loading,
   .md-error { width: calc(100% - 32px); margin-top: 100px; }
   .md-overview {
     font-size: 14px;
@@ -707,7 +685,6 @@
 
 @media (max-width: 768px) {
   .md-body { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .md-loading,
   .md-error { margin-bottom: calc(82px + env(safe-area-inset-bottom)); }
 }
 

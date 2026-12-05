@@ -32,7 +32,6 @@ const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: redu
 
 const elements = {
     back: document.querySelector(".md-page-content > .md-back"),
-    loading: document.querySelector("#md-loading"),
     error: document.querySelector("#md-error"),
     errorMessage: document.querySelector("#md-error-message"),
     retry: document.querySelector("#md-retry"),
@@ -257,7 +256,6 @@ function certificationFor(details) {
 }
 
 function showError(message, canRetry = true) {
-    elements.loading.hidden = true;
     elements.detail.hidden = true;
     elements.error.hidden = false;
     elements.errorMessage.textContent = message;
@@ -1000,7 +998,6 @@ function renderDetails(details) {
     syncVideoFilter();
     renderVideos();
     setWatchlistState();
-    elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
     updateOverviewToggle();
@@ -1018,7 +1015,6 @@ async function loadDetails() {
     heroTrailerVideo = null;
     elements.error.hidden = true;
     elements.detail.hidden = true;
-    elements.loading.hidden = false;
 
     try {
         const details = await tmdb(`/${mediaType}/${mediaId}`, {
