@@ -503,22 +503,24 @@
     inset: 0 0 auto;
     height: var(--md-mobile-trailer-height, 0px);
     --md-mobile-trailer-feather-height: clamp(100px, 16svh, 150px);
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      #000 0%,
-      #000 calc(100% - var(--md-mobile-trailer-feather-height)),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      #000 0%,
-      #000 calc(100% - var(--md-mobile-trailer-feather-height)),
-      transparent 100%
-    );
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
+    background: #000;
+  }
+  .md-hero-trailer::after {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 1;
+    height: var(--md-mobile-trailer-feather-height);
+    background: linear-gradient(to bottom, transparent 0%, #000 100%);
+    content: "";
+    pointer-events: none;
+  }
+  #md-detail:has(.md-hero.is-trailer-playing) .md-backdrop-scrim {
+    background: #000;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #md-detail:has(.md-hero.is-trailer-playing) .md-body {
+    background: #000;
   }
   .md-backdrop-scrim {
     background:
