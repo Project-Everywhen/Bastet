@@ -32,7 +32,7 @@ const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
 const MOBILE_TRAILER_BREAKPOINT = "(max-width: 768px)";
 const MOBILE_TRAILER_PLAY_GAP_PX = 4;
 // Crops letterboxing commonly baked into cinematic trailers without distorting the frame.
-const MOBILE_TRAILER_CINEMATIC_OVERSCAN = 1.34;
+const TRAILER_CINEMATIC_OVERSCAN = 1.34;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const elements = {
@@ -42,9 +42,9 @@ const elements = {
     retry: document.querySelector("#md-retry"),
     detail: document.querySelector("#md-detail"),
     hero: document.querySelector(".md-hero"),
+    backdropLayer: document.querySelector(".md-detail-backdrop"),
     backdrop: document.querySelector("#md-backdrop-blur"),
     backdropScrim: document.querySelector(".md-backdrop-scrim"),
-    heroVisual: document.querySelector(".md-hero-visual"),
     heroTrailer: document.querySelector(".md-hero-trailer"),
     heroCopy: document.querySelector(".md-hero-copy"),
     heroTrailerPlayerTarget: document.querySelector("#md-hero-trailer-player"),
@@ -601,17 +601,22 @@ function resizeHeroTrailerFrame() {
         bounds = elements.heroTrailer.getBoundingClientRect();
     } else {
         elements.heroTrailer.style.removeProperty("--md-mobile-trailer-height");
-        bounds = elements.heroVisual.getBoundingClientRect();
+        bounds = elements.backdropLayer.getBoundingClientRect();
     }
 
     if (!frame || !bounds.width || !bounds.height) {
         return;
     }
 
-    const coverWidth = Math.max(bounds.width, bounds.height * (16 / 9));
-    const width = coverWidth * (
-        isMobile ? MOBILE_TRAILER_CINEMATIC_OVERSCAN : 1
+    const coverWidth = Math.max(
+        bounds.width,
+        bounds.height * (16 / 9) * (
+            isMobile ? 1 : TRAILER_CINEMATIC_OVERSCAN
+        )
     );
+    const width = isMobile
+        ? coverWidth * TRAILER_CINEMATIC_OVERSCAN
+        : coverWidth;
     const height = width * (9 / 16);
     frame.style.width = `${Math.ceil(width)}px`;
     frame.style.height = `${Math.ceil(height)}px`;
@@ -645,10 +650,7 @@ function toggleHeroTrailerSound() {
 }
 
 function toggleHeroTrailerPlayback() {
-    if (
-        !window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches ||
-        !heroTrailerVideo
-    ) {
+    if (!heroTrailerVideo) {
         return;
     }
 
@@ -678,10 +680,6 @@ function toggleHeroTrailerPlayback() {
 }
 
 function handleHeroTrailerClick(event) {
-    if (!window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches) {
-        return;
-    }
-
     const target = event.target;
     if (
         !(target instanceof Element) ||
@@ -704,7 +702,7 @@ function pauseHeroTrailer() {
 
     heroTrailerIsPlaying = false;
     elements.heroTrailerSound.hidden = true;
-    elements.heroVisual.classList.remove("is-trailer-playing");
+    elements.backdropLayer.classList.remove("is-trailer-playing");
     elements.hero.classList.remove("is-trailer-playing");
 }
 
@@ -842,7 +840,7 @@ async function startHeroTrailerIfReady() {
                         heroTrailerPlaybackRequested = true;
                         updateHeroTrailerSoundButton();
                         elements.heroTrailerSound.hidden = false;
-                        elements.heroVisual.classList.add("is-trailer-playing");
+                        elements.backdropLayer.classList.add("is-trailer-playing");
                         elements.hero.classList.add("is-trailer-playing");
                     } else if (event.data === youtube.PlayerState.ENDED) {
                         pauseHeroTrailer();

@@ -42,8 +42,10 @@
 }
 
 .md-backdrop-scrim {
-  z-index: 1;
-  background: var(--md-detail-backdrop-fade);
+  z-index: 2;
+  background:
+    linear-gradient(0deg, var(--bg) 0%, transparent 32%),
+    var(--md-detail-backdrop-fade);
   -webkit-backdrop-filter: blur(var(--md-page-scroll-blur, 0px));
   backdrop-filter: blur(var(--md-page-scroll-blur, 0px));
 }
@@ -173,13 +175,6 @@
   background: transparent;
 }
 
-.md-hero-visual {
-  position: absolute;
-  inset: -20px;
-  z-index: -1;
-  pointer-events: none;
-}
-
 .md-hero-trailer {
   position: absolute;
   inset: 0;
@@ -200,11 +195,11 @@
   transform: translate(-50%, -50%);
 }
 
-.md-hero-visual.is-trailer-playing .md-hero-trailer {
+.md-detail-backdrop.is-trailer-playing .md-hero-trailer {
   opacity: 1;
 }
 
-.md-hero-visual.is-trailer-playing .md-hero-trailer {
+.md-detail-backdrop.is-trailer-playing .md-hero-trailer {
   filter: brightness(.82);
 }
 
@@ -498,13 +493,13 @@
   }
   .md-back { top: 16px; left: 16px; }
   .md-hero-sound { top: 16px; right: 16px; left: auto; }
-  .md-hero-visual { inset: 0; }
   .md-hero-trailer {
     inset: 0 0 auto;
     height: var(--md-mobile-trailer-height, 0px);
     --md-mobile-trailer-feather-height: clamp(100px, 16svh, 150px);
     background: #000;
   }
+  .md-detail-backdrop.is-trailer-playing .md-hero-trailer { z-index: 3; }
   .md-hero-trailer::after {
     position: absolute;
     inset: auto 0 0;
