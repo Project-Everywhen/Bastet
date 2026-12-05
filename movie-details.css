@@ -507,18 +507,18 @@
     position: absolute;
     inset: auto 0 0;
     z-index: 1;
-    height: clamp(72px, 18svh, 144px);
+    height: clamp(64px, 10svh, 96px);
     background: linear-gradient(
       180deg,
       transparent 0%,
-      rgba(var(--bg-rgb), .12) 32%,
-      rgba(var(--bg-rgb), .58) 72%,
-      rgba(var(--bg-rgb), .94) 100%
+      rgba(var(--bg-rgb), .08) 45%,
+      rgba(var(--bg-rgb), .34) 78%,
+      rgba(var(--bg-rgb), .76) 96%,
+      var(--bg) 100%
     );
     content: "";
     pointer-events: none;
   }
-  .md-hero-trailer iframe { top: 46%; }
   .md-backdrop-scrim {
     background:
       linear-gradient(180deg, rgba(var(--bg-rgb), .34) 0%, rgba(var(--bg-rgb), .42) 38%, rgba(var(--bg-rgb), .85) 70%, var(--bg) 100%);

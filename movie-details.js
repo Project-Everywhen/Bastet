@@ -29,7 +29,7 @@ const HERO_TRAILER_DELAY_MS = 3000;
 const HERO_TRAILER_START_TIMEOUT_MS = 8000;
 const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
 const MOBILE_TRAILER_BREAKPOINT = "(max-width: 768px)";
-const MOBILE_TRAILER_PLAY_GAP_PX = 12;
+const MOBILE_TRAILER_PLAY_GAP_PX = 4;
 // Crops letterboxing commonly baked into cinematic trailers without distorting the frame.
 const MOBILE_TRAILER_CINEMATIC_OVERSCAN = 1.34;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
