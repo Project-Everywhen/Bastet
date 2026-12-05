@@ -28,6 +28,58 @@ import {
 } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
 
+const appPageLoader = document.querySelector("#app-page-loader");
+const appPageLoaderLabel = document.querySelector("#app-page-loader-label");
+const appPageContent = document.querySelector(".page-content");
+let contentLoaderRequest = 0;
+
+function showContentLoader() {
+    if (
+        !appPageLoader ||
+        document.body.classList.contains("app-initial-loading") ||
+        document.querySelector("#search")?.hidden
+    ) {
+        return () => {};
+    }
+
+    const request = ++contentLoaderRequest;
+    appPageLoader.classList.remove("page-loader--initial");
+    appPageLoader.classList.add("page-loader--content");
+    appPageLoaderLabel.textContent = t("Loading…");
+    appPageLoader.hidden = false;
+    appPageContent.setAttribute("aria-busy", "true");
+
+    return () => {
+        if (request !== contentLoaderRequest) {
+            return;
+        }
+
+        appPageLoader.hidden = true;
+        appPageContent.removeAttribute("aria-busy");
+    };
+}
+
+function hideContentLoader() {
+    if (!appPageLoader || document.body.classList.contains("app-initial-loading")) {
+        return;
+    }
+
+    contentLoaderRequest += 1;
+    appPageLoader.hidden = true;
+    appPageContent.removeAttribute("aria-busy");
+}
+
+function finishInitialPageLoad() {
+    contentLoaderRequest += 1;
+    appPageLoader.hidden = true;
+    appPageContent.removeAttribute("aria-busy");
+    appPageContent.removeAttribute("inert");
+    document.querySelector(".sidebar")?.removeAttribute("inert");
+    document.body.classList.remove("app-initial-loading");
+    document.body.classList.add("app-page-ready");
+}
+
+appPageLoaderLabel.textContent = t("Loading…");
 initializeSidebarNavigation();
 
 // TMDB artwork size presets. Backdrops render wider than TMDB's
@@ -92,6 +144,60 @@ function preloadImage(url) {
     const image = new Image();
     image.decoding = "async";
     image.src = url;
+}
+
+function waitForImageLoad(url) {
+    if (!url) {
+        return Promise.resolve();
+    }
+
+    return new Promise(resolve => {
+        const image = new Image();
+        let settled = false;
+        const finish = () => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            image.onload = null;
+            image.onerror = null;
+            resolve();
+        };
+
+        image.onload = finish;
+        image.onerror = finish;
+        image.src = url;
+        if (image.complete) {
+            finish();
+        }
+    });
+}
+
+function loadImageElement(image, url, onError) {
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = loaded => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            image.onload = null;
+            image.onerror = null;
+            if (!loaded) {
+                onError();
+            }
+            resolve();
+        };
+
+        image.onload = () => finish(image.naturalWidth > 0);
+        image.onerror = () => finish(false);
+        image.src = url;
+        if (image.complete) {
+            finish(image.naturalWidth > 0);
+        }
+    });
 }
 
 function featuredImageUrls(movie) {
@@ -160,7 +266,7 @@ function warmFeaturedNeighbors(activeIndex) {
 }
 
 // Find the configured featured movie, then request its full details and images.
-async function loadFeaturedMovie(index) {
+async function loadFeaturedMovie(index, waitForHeroAssets = false) {
     const featuredConfig = FEATURED_MOVIES[index];
     const movie = await getFeaturedDetails(index);
 
@@ -176,7 +282,10 @@ async function loadFeaturedMovie(index) {
     };
 
     syncFeaturedWatchlistControl();
-    renderFeaturedMovie(movie, featuredConfig);
+    const heroAssetsLoaded = renderFeaturedMovie(movie, featuredConfig);
+    if (waitForHeroAssets) {
+        await heroAssetsLoaded;
+    }
     warmFeaturedNeighbors(index);
 }
 
@@ -1463,10 +1572,12 @@ function renderFeaturedMovie(movie, featuredConfig) {
     logo.alt = "";
     logo.onerror = null;
 
-    const backdrop = movie.backdrop_path
-        ? `url("${imageUrl(movie.backdrop_path, backdropSize())}")`
-        : "none";
+    const backdropUrl = movie.backdrop_path
+        ? imageUrl(movie.backdrop_path, backdropSize())
+        : "";
+    const backdrop = backdropUrl ? `url("${backdropUrl}")` : "none";
     hero.style.setProperty("--hero-backdrop", backdrop);
+    const backdropLoaded = waitForImageLoad(backdropUrl);
 
     // Prefer an English logo, then a language-neutral logo, then any logo.
     const logos = movie.images?.logos || [];
@@ -1476,16 +1587,19 @@ function renderFeaturedMovie(movie, featuredConfig) {
         logos.find(item => item.iso_639_1 === null) ||
         logos[0];
 
+    let logoLoaded = Promise.resolve();
     if (selectedLogo?.file_path) {
-        logo.src = imageUrl(selectedLogo.file_path, logoSize());
         logo.alt = t("{title} logo", { title: displayTitle });
         logo.hidden = false;
         title.hidden = true;
-
-        logo.onerror = () => {
-            logo.hidden = true;
-            title.hidden = false;
-        };
+        logoLoaded = loadImageElement(
+            logo,
+            imageUrl(selectedLogo.file_path, logoSize()),
+            () => {
+                logo.hidden = true;
+                title.hidden = false;
+            }
+        );
     }
 
     // Movies show release year; TV shows show a release period range.
@@ -1549,6 +1663,8 @@ function renderFeaturedMovie(movie, featuredConfig) {
 
     document.querySelector("#featured-synopsis").textContent =
         movie.overview || t("No synopsis is available.");
+
+    return Promise.all([backdropLoaded, logoLoaded]);
 }
 
 function updateCarouselDots(activeIndex) {
@@ -1727,7 +1843,7 @@ function createOutgoingHeroCopy(heroElement) {
     return outgoingCopy;
 }
 
-async function showFeaturedMovie(index) {
+async function showFeaturedMovie(index, waitForHeroAssets = false) {
     if (isFeaturedLoading || FEATURED_MOVIES.length === 0) {
         return false;
     }
@@ -1834,7 +1950,7 @@ async function showFeaturedMovie(index) {
             heroElement.classList.add("is-content-staged");
         }
 
-        await loadFeaturedMovie(nextIndex);
+        await loadFeaturedMovie(nextIndex, waitForHeroAssets);
 
         currentFeaturedIndex = nextIndex;
         updateCarouselDots(currentFeaturedIndex);
@@ -2445,25 +2561,36 @@ window.addEventListener("hashchange", syncNavSelection);
 syncNavSelection();
 
 createCarouselDots();
-showFeaturedMovie(0).then(loaded => {
-    if (loaded) {
-        startHeroAutoplay();
-    }
-});
-
 document.querySelectorAll(".media-row").forEach(enableMouseDragScroll);
 
-loadContinueWatching().catch(error => {
-    console.error("Could not load Continue Watching titles:", error);
-});
-loadTrending().catch(error => {
-    console.error("Could not load trending titles:", error);
-});
-loadPopularMovies();
-loadPopularSeries();
-loadTopRatedMovies();
-loadNewOnStreaming().catch(error => {
-    console.error("Could not load new streaming titles:", error);
+const initialHomeLoads = [
+    showFeaturedMovie(0, true),
+    loadContinueWatching(),
+    loadTrending(),
+    loadPopularMovies(),
+    loadPopularSeries(),
+    loadTopRatedMovies(),
+    loadNewOnStreaming(),
+    document.fonts?.ready
+];
+
+Promise.allSettled(initialHomeLoads).then(results => {
+    results.forEach((result, index) => {
+        if (result.status === "rejected") {
+            console.error(`Could not load initial homepage item ${index + 1}:`, result.reason);
+        }
+    });
+
+    finishInitialPageLoad();
+    if (results[0].status === "fulfilled" && results[0].value) {
+        startHeroAutoplay();
+    }
+    if (!document.querySelector("#search").hidden) {
+        loadMovieBrowseResults();
+    }
+}).catch(error => {
+    console.error("Could not finish initial homepage loading:", error);
+    finishInitialPageLoad();
 });
 
 // Re-fit titles once webfonts arrive, since the squeeze is measured
@@ -2499,6 +2626,10 @@ function navigateToCurrentView() {
     const reduceMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
     ).matches;
+
+    if (activeRoute !== "search") {
+        hideContentLoader();
+    }
 
     window.clearTimeout(viewSwitchTimer);
 
@@ -3087,6 +3218,7 @@ async function loadMovieBrowseResults() {
     const empty = discoverRoot.querySelector("#empty-state");
     const errorMessage = discoverRoot.querySelector("#results-error");
     const requestId = ++movieBrowseRequestId;
+    const finishPageLoader = showContentLoader();
 
     grid.replaceChildren();
     grid.setAttribute("aria-busy", "true");
@@ -3200,6 +3332,8 @@ async function loadMovieBrowseResults() {
         discoverRoot.querySelector("#page-status").textContent = "Pages unavailable";
         discoverRoot.querySelector("#previous-page").disabled = true;
         discoverRoot.querySelector("#next-page").disabled = true;
+    } finally {
+        finishPageLoader();
     }
 }
 

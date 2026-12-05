@@ -47,6 +47,7 @@ Production company logos on a title page open `production.html` with the company
 
 - `/{mediaType}/{id}?append_to_response=images&include_image_language=en,null` (i.e. `/movie/{id}` or `/tv/{id}`) returns title metadata together with its image arrays.
 - The details-page hero uses `backdrop_path` for the background and the best English/neutral `images.logos` result for the transparent title art. If a logo is absent or fails to load, it is omitted.
+- The homepage uses a full-screen native-drawn arc indicator until its initial sections, hero logo/backdrop, and interface fonts have loaded or failed. Poster images below the fold remain lazy-loaded. Search/Browse and standalone detail pages use the same content-area indicator while keeping navigation visible.
 - `https://image.tmdb.org/t/p/w1280{backdrop_path}` and `.../w500{logo_path}` turn TMDB image paths into usable URLs.
 - `/trending/all/week` provides combined movie + TV posters in the Trending Now shelf (filtered to entries with `media_type` of `movie`/`tv` and a `poster_path`).
 - `/movie/popular`, `/tv/popular`, and `/movie/top_rated` power the Popular Movies, Popular Series, and Top Rated Movies shelves. All three use the shared TMDB language, poster cards, and unreleased-content preference.

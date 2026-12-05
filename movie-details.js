@@ -36,6 +36,9 @@ const TRAILER_CINEMATIC_OVERSCAN = 1.34;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const elements = {
+    pageLoader: document.querySelector("#md-page-loader"),
+    pageLoaderLabel: document.querySelector("#md-page-loader-label"),
+    pageContent: document.querySelector(".md-page-content"),
     back: document.querySelector(".md-page-content > .md-back"),
     error: document.querySelector("#md-error"),
     errorMessage: document.querySelector("#md-error-message"),
@@ -277,20 +280,60 @@ function showError(message, canRetry = true) {
     elements.error.hidden = false;
     elements.errorMessage.textContent = message;
     elements.retry.hidden = !canRetry;
+    finishPageLoading();
+}
+
+function startPageLoading() {
+    elements.pageLoaderLabel.textContent = t("Loading title details…");
+    elements.pageLoader.hidden = false;
+    elements.pageContent.setAttribute("aria-busy", "true");
+}
+
+function finishPageLoading() {
+    elements.pageLoader.hidden = true;
+    elements.pageContent.removeAttribute("aria-busy");
+}
+
+function loadImage(image, url, onLoad, onError) {
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = loaded => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            image.onload = null;
+            image.onerror = null;
+            (loaded ? onLoad : onError)?.();
+            resolve();
+        };
+
+        image.onload = () => finish(image.naturalWidth > 0);
+        image.onerror = () => finish(false);
+        image.src = url;
+        if (image.complete) {
+            finish(image.naturalWidth > 0);
+        }
+    });
 }
 
 function setBackdrop(path) {
     if (!path) {
         elements.backdrop.hidden = true;
-        return;
+        return Promise.resolve();
     }
 
     const url = imageUrl(path, window.matchMedia("(max-width: 640px)").matches ? "w1280" : "original");
-    elements.backdrop.src = url;
     elements.backdrop.hidden = false;
-    elements.backdrop.onerror = () => {
-        elements.backdrop.hidden = true;
-    };
+    return loadImage(
+        elements.backdrop,
+        url,
+        null,
+        () => {
+            elements.backdrop.hidden = true;
+        }
+    );
 }
 
 function selectTitleLogo(logos) {
@@ -333,16 +376,19 @@ function renderHeroTitle(details, title) {
     const logoUrl = logo && imageUrl(logo.file_path, "w500");
 
     if (!logoUrl) {
-        return;
+        return Promise.resolve();
     }
 
-    elements.titleLogo.onload = () => {
-        elements.titleLogo.hidden = false;
-    };
-    elements.titleLogo.onerror = () => {
-        elements.titleLogo.hidden = true;
-    };
-    elements.titleLogo.src = logoUrl;
+    return loadImage(
+        elements.titleLogo,
+        logoUrl,
+        () => {
+            elements.titleLogo.hidden = false;
+        },
+        () => {
+            elements.titleLogo.hidden = true;
+        }
+    );
 }
 
 function setWatchlistState() {
@@ -1016,7 +1062,7 @@ function renderRecommendations(items) {
     elements.recommendationsEmpty.hidden = recommendations.length > 0;
 }
 
-function renderDetails(details) {
+async function renderDetails(details) {
     movie = details;
     const title = mediaTitle(details);
     const releaseDate = details.release_date || details.first_air_date || "";
@@ -1029,7 +1075,7 @@ function renderDetails(details) {
         : formatRuntime(details.episode_run_time?.[0]);
 
     document.title = `${title} — Bastet`;
-    renderHeroTitle(details, title);
+    const titleLogoLoaded = renderHeroTitle(details, title);
     elements.year.textContent = releaseDate.slice(0, 4);
     elements.runtime.textContent = runtime;
     elements.runtimeWrap.hidden = !runtime;
@@ -1051,7 +1097,7 @@ function renderDetails(details) {
         : "";
     elements.director.hidden = !director?.name;
     elements.overview.textContent = details.overview || t("No synopsis is available.");
-    setBackdrop(details.backdrop_path || details.poster_path);
+    const backdropLoaded = setBackdrop(details.backdrop_path || details.poster_path);
     renderProduction(details.production_companies);
     renderCast(details.credits);
     renderFacts(details, certification);
@@ -1088,10 +1134,11 @@ function renderDetails(details) {
     elements.detail.hidden = false;
     updateOverviewToggle();
     updatePageScrollBlur();
-    startHeroTrailerIfReady();
+    await Promise.all([titleLogoLoaded, backdropLoaded]);
 }
 
 async function loadDetails() {
+    startPageLoading();
     if (!validRequest) {
         showError(t("This title link is invalid or incomplete."), false);
         return;
@@ -1115,7 +1162,9 @@ async function loadDetails() {
             showError(t("This unreleased title is hidden by your account preferences."), false);
             return;
         }
-        renderDetails(details);
+        await renderDetails(details);
+        finishPageLoading();
+        startHeroTrailerIfReady();
     } catch (error) {
         console.error("Could not load title details:", error);
         showError(error instanceof Error ? error.message : t("Unable to load title details."));

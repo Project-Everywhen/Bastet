@@ -1,0 +1,128 @@
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+.page-loader[hidden] { display: none; }
+
+.page-loader--initial { z-index: 1000; }
+
+.page-loader--content { left: 72px; }
+
+.page-loader-spinner {
+  display: block;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  color: var(--accent);
+}
+
+.page-loader-spinner-orbit {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: page-loader-orbit 2s linear infinite;
+}
+
+.page-loader-spinner-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 1 99;
+  stroke-dashoffset: 0;
+  animation: page-loader-arc 2s linear infinite;
+}
+
+.page-loader-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+body.app-initial-loading > .page-content { visibility: hidden; }
+
+body.app-initial-loading > .sidebar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-16px);
+}
+
+body.app-page-ready > .sidebar {
+  animation: app-sidebar-slide-in var(--motion-duration-long1) var(--motion-ease-standard-decelerate) both;
+}
+
+@keyframes page-loader-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(363deg); }
+}
+
+/* Sample the native indicator's eased 60-frame arc profile. */
+@keyframes page-loader-arc {
+  0% { stroke-dasharray: 1 99; stroke-dashoffset: 0; }
+  8.333% { stroke-dasharray: 3.776 96.224; stroke-dashoffset: 0; }
+  16.667% { stroke-dasharray: 11.305 88.695; stroke-dashoffset: 0; }
+  25% { stroke-dasharray: 19.619 80.381; stroke-dashoffset: -2.776; }
+  33.333% { stroke-dasharray: 25.55 74.45; stroke-dashoffset: -10.305; }
+  41.667% { stroke-dasharray: 29.106 70.894; stroke-dashoffset: -21.394; }
+  50% { stroke-dasharray: 30.29 69.71; stroke-dashoffset: -34.855; }
+  58.333% { stroke-dasharray: 29.106 70.894; stroke-dashoffset: -49.5; }
+  66.667% { stroke-dasharray: 25.55 74.45; stroke-dashoffset: -64.145; }
+  75% { stroke-dasharray: 19.619 80.381; stroke-dashoffset: -77.606; }
+  83.333% { stroke-dasharray: 11.305 88.695; stroke-dashoffset: -88.695; }
+  91.667% { stroke-dasharray: 3.776 96.224; stroke-dashoffset: -96.224; }
+  100% { stroke-dasharray: 1 99; stroke-dashoffset: -99; }
+}
+
+@keyframes app-sidebar-slide-in {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 768px) {
+  .page-loader--content {
+    left: 0;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  body.app-initial-loading > .sidebar {
+    transform: translateY(20px) scale(.96);
+  }
+
+  body.app-page-ready > .sidebar {
+    animation: app-mobile-nav-pop-in var(--motion-duration-long1) var(--motion-ease-emphasized-decelerate) both;
+  }
+
+  @keyframes app-mobile-nav-pop-in {
+    from { opacity: 0; transform: translateY(20px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loader-spinner-orbit,
+  .page-loader-spinner-arc {
+    animation: none;
+  }
+
+  .page-loader-spinner-arc {
+    stroke-dasharray: 75 25;
+    stroke-dashoffset: 0;
+  }
+
+  body.app-page-ready > .sidebar {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
