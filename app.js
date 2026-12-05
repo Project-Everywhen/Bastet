@@ -31,7 +31,33 @@ import { enableMouseDragScroll } from "./horizontal-drag.js";
 const appPageLoader = document.querySelector("#app-page-loader");
 const appPageLoaderLabel = document.querySelector("#app-page-loader-label");
 const appPageContent = document.querySelector(".page-content");
+const searchResultsLoader = document.querySelector("#search-results-loader");
+const searchResultsLoaderLabel = document.querySelector("#search-results-loader-label");
 let contentLoaderRequest = 0;
+let searchResultsLoaderRequest = 0;
+
+function showSearchResultsLoader() {
+    if (!searchResultsLoader) {
+        return () => {};
+    }
+
+    const request = ++searchResultsLoaderRequest;
+    searchResultsLoaderLabel.textContent = t("Loading…");
+    searchResultsLoader.hidden = false;
+
+    return () => {
+        if (request === searchResultsLoaderRequest) {
+            searchResultsLoader.hidden = true;
+        }
+    };
+}
+
+function hideSearchResultsLoader() {
+    searchResultsLoaderRequest += 1;
+    if (searchResultsLoader) {
+        searchResultsLoader.hidden = true;
+    }
+}
 
 function showContentLoader() {
     if (
@@ -3218,7 +3244,13 @@ async function loadMovieBrowseResults() {
     const empty = discoverRoot.querySelector("#empty-state");
     const errorMessage = discoverRoot.querySelector("#results-error");
     const requestId = ++movieBrowseRequestId;
-    const finishPageLoader = showContentLoader();
+    const isSearching = Boolean(movieBrowseState.query);
+    if (isSearching) {
+        hideContentLoader();
+    } else {
+        hideSearchResultsLoader();
+    }
+    const finishPageLoader = isSearching ? showSearchResultsLoader() : showContentLoader();
 
     grid.replaceChildren();
     grid.setAttribute("aria-busy", "true");
@@ -3397,11 +3429,19 @@ function initFilteredDiscoverView() {
     const filterToggle = discoverRoot.querySelector("#filters-toggle");
     const filterPanel = discoverRoot.querySelector("#filter-panel");
     const filterToggleBreakpoint = window.matchMedia("(max-width: 900px)");
+    let wasSearching = Boolean(search.value.trim());
     const syncFilterPanel = () => {
-        const requiresToggle = filterToggleBreakpoint.matches;
+        const searching = Boolean(search.value.trim());
+        const requiresToggle = filterToggleBreakpoint.matches || searching;
+        discoverRoot.classList.toggle("is-searching", searching);
+        if (searching && !wasSearching) {
+            filterPanel.classList.remove("is-open");
+        } else if (!searching) {
+            filterPanel.classList.toggle("is-open", !filterToggleBreakpoint.matches);
+        }
         filterToggle.hidden = !requiresToggle;
-        filterToggle.setAttribute("aria-expanded", String(!requiresToggle));
-        filterPanel.classList.toggle("is-open", !requiresToggle);
+        filterToggle.setAttribute("aria-expanded", String(filterPanel.classList.contains("is-open")));
+        wasSearching = searching;
     };
     syncFilterPanel();
     filterToggleBreakpoint.addEventListener("change", syncFilterPanel);
@@ -3433,6 +3473,7 @@ function initFilteredDiscoverView() {
     search.addEventListener("input", () => {
         clearTimeout(movieBrowseDebounce);
         searchClearButton.hidden = !search.value;
+        syncFilterPanel();
         movieBrowseRequestId += 1;
         movieBrowseDebounce = window.setTimeout(() => {
             const query = search.value.trim().slice(0, 200);
@@ -3445,6 +3486,7 @@ function initFilteredDiscoverView() {
         if (event.key === "Escape" && search.value) {
             event.preventDefault();
             search.value = "";
+            syncFilterPanel();
             updateMovieBrowseState({ query: "", page: 1 });
         } else if (event.key === "Enter") {
             clearTimeout(movieBrowseDebounce);
@@ -3456,6 +3498,7 @@ function initFilteredDiscoverView() {
     });
     searchClearButton.addEventListener("click", () => {
         search.value = "";
+        syncFilterPanel();
         updateMovieBrowseState({ query: "", page: 1 });
         search.focus();
     });
