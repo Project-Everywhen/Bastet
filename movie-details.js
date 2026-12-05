@@ -28,6 +28,10 @@ const MAX_PAGE_SCROLL_BLUR_PX = 18;
 const HERO_TRAILER_DELAY_MS = 3000;
 const HERO_TRAILER_START_TIMEOUT_MS = 8000;
 const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
+const MOBILE_TRAILER_BREAKPOINT = "(max-width: 768px)";
+const MOBILE_TRAILER_PLAY_GAP_PX = 12;
+// Crops letterboxing commonly baked into cinematic trailers without distorting the frame.
+const MOBILE_TRAILER_CINEMATIC_OVERSCAN = 1.34;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const elements = {
@@ -40,7 +44,10 @@ const elements = {
     backdrop: document.querySelector("#md-backdrop-blur"),
     backdropScrim: document.querySelector(".md-backdrop-scrim"),
     heroVisual: document.querySelector(".md-hero-visual"),
+    heroTrailer: document.querySelector(".md-hero-trailer"),
+    heroCopy: document.querySelector(".md-hero-copy"),
     heroTrailerPlayerTarget: document.querySelector("#md-hero-trailer-player"),
+    playButton: document.querySelector(".md-play"),
     heroTrailerSound: document.querySelector("#md-hero-sound"),
     heroTrailerSoundIcon: document.querySelector("#md-hero-sound .material-symbols-rounded"),
     title: document.querySelector("#md-title"),
@@ -572,13 +579,34 @@ function resizeHeroTrailerFrame() {
     }
 
     const frame = heroTrailerPlayer.getIframe();
-    const bounds = elements.heroVisual.getBoundingClientRect();
+    const isMobile = window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches;
+    let bounds;
+
+    if (isMobile) {
+        const heroBounds = elements.hero.getBoundingClientRect();
+        const playBounds = elements.playButton.getBoundingClientRect();
+        const trailerHeight = Math.max(
+            0,
+            playBounds.top - heroBounds.top - MOBILE_TRAILER_PLAY_GAP_PX
+        );
+        elements.heroTrailer.style.setProperty(
+            "--md-mobile-trailer-height",
+            `${trailerHeight}px`
+        );
+        bounds = elements.heroTrailer.getBoundingClientRect();
+    } else {
+        elements.heroTrailer.style.removeProperty("--md-mobile-trailer-height");
+        bounds = elements.heroVisual.getBoundingClientRect();
+    }
 
     if (!frame || !bounds.width || !bounds.height) {
         return;
     }
 
-    const width = Math.max(bounds.width, bounds.height * (16 / 9));
+    const coverWidth = Math.max(bounds.width, bounds.height * (16 / 9));
+    const width = coverWidth * (
+        isMobile ? MOBILE_TRAILER_CINEMATIC_OVERSCAN : 1
+    );
     const height = width * (9 / 16);
     frame.style.width = `${Math.ceil(width)}px`;
     frame.style.height = `${Math.ceil(height)}px`;
@@ -1052,6 +1080,9 @@ elements.overviewToggle.addEventListener("click", () => {
     elements.overviewToggle.setAttribute("aria-expanded", String(expanded));
     elements.overviewToggle.textContent = t(expanded ? "Show less" : "Show more");
 });
+const heroTrailerLayoutObserver = new ResizeObserver(resizeHeroTrailerFrame);
+heroTrailerLayoutObserver.observe(elements.heroCopy);
+heroTrailerLayoutObserver.observe(elements.playButton);
 window.addEventListener("resize", scheduleOverviewToggleUpdate, { passive: true });
 window.addEventListener("resize", resizeHeroTrailerFrame);
 window.addEventListener("scroll", updatePageScrollBlur, { passive: true });
