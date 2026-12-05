@@ -50,9 +50,6 @@
     </div>
   </aside>
 
-  <img id="md-backdrop-blur" class="md-backdrop-blur" alt="" aria-hidden="true" hidden>
-  <div class="md-backdrop-scrim" aria-hidden="true"></div>
-
   <main class="page-content md-page-content">
     <a class="md-back" href="index.html#home" aria-label="Back to discover">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
@@ -69,16 +66,18 @@
     </section>
 
     <article id="md-detail" class="md-detail" hidden>
+      <div class="md-detail-backdrop" aria-hidden="true">
+        <img id="md-backdrop-blur" class="md-backdrop-blur" alt="" fetchpriority="high" hidden>
+        <div class="md-backdrop-scrim"></div>
+      </div>
       <header class="md-hero">
         <button id="md-hero-sound" class="md-back md-hero-sound" type="button" aria-label="Unmute trailer" title="Unmute trailer" hidden>
           <span class="material-symbols-rounded" aria-hidden="true">volume_off</span>
         </button>
         <div class="md-hero-visual" aria-hidden="true">
-          <img id="md-hero-backdrop" class="md-hero-backdrop" alt="" fetchpriority="high">
           <div id="md-hero-trailer" class="md-hero-trailer">
             <div id="md-hero-trailer-player"></div>
           </div>
-          <div class="md-hero-scrim"></div>
         </div>
         <div class="md-hero-copy">
           <h1 id="md-title" class="md-title">

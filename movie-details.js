@@ -24,7 +24,7 @@ const mediaType = params.get("type");
 const validRequest = Number.isSafeInteger(mediaId) &&
     mediaId > 0 &&
     ["movie", "tv"].includes(mediaType);
-const MAX_HERO_SCROLL_BLUR_PX = 14;
+const MAX_PAGE_SCROLL_BLUR_PX = 18;
 const HERO_TRAILER_DELAY_MS = 3000;
 const HERO_TRAILER_START_TIMEOUT_MS = 8000;
 const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
@@ -38,8 +38,8 @@ const elements = {
     detail: document.querySelector("#md-detail"),
     hero: document.querySelector(".md-hero"),
     backdrop: document.querySelector("#md-backdrop-blur"),
+    backdropScrim: document.querySelector(".md-backdrop-scrim"),
     heroVisual: document.querySelector(".md-hero-visual"),
-    heroBackdrop: document.querySelector("#md-hero-backdrop"),
     heroTrailerPlayerTarget: document.querySelector("#md-hero-trailer-player"),
     heroTrailerSound: document.querySelector("#md-hero-sound"),
     heroTrailerSoundIcon: document.querySelector("#md-hero-sound .material-symbols-rounded"),
@@ -82,7 +82,7 @@ const syncVideoFilter = enhanceFilterSelect(elements.videoFilter);
 
 let movie = null;
 let videos = [];
-let heroBlurFrame = 0;
+let pageBlurFrame = 0;
 let overviewResizeFrame = 0;
 let showUnreleasedContent = getPreferences()?.showUnreleasedContent !== false;
 let heroTrailerVideo = null;
@@ -107,21 +107,27 @@ document
     .querySelectorAll(".md-production, .md-cast, .md-trailers, .md-recommendations")
     .forEach(row => enableMouseDragScroll(row));
 
-function updateHeroScrollBlur() {
-    if (heroBlurFrame || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+function updatePageScrollBlur() {
+    if (pageBlurFrame) {
         return;
     }
 
-    heroBlurFrame = window.requestAnimationFrame(() => {
-        heroBlurFrame = 0;
-        const bounds = elements.hero.getBoundingClientRect();
-        if (!bounds.height) {
+    pageBlurFrame = window.requestAnimationFrame(() => {
+        pageBlurFrame = 0;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            elements.backdropScrim.style.setProperty("--md-page-scroll-blur", "0px");
+            return;
+        }
+
+        const bounds = elements.hero?.getBoundingClientRect();
+        if (!bounds?.height) {
+            elements.backdropScrim.style.setProperty("--md-page-scroll-blur", "0px");
             return;
         }
 
         const progress = Math.min(Math.max(-bounds.top / bounds.height, 0), 1);
-        const blur = progress * MAX_HERO_SCROLL_BLUR_PX;
-        elements.heroVisual.style.setProperty("--md-hero-scroll-blur", `${blur.toFixed(2)}px`);
+        const blur = progress * MAX_PAGE_SCROLL_BLUR_PX;
+        elements.backdropScrim.style.setProperty("--md-page-scroll-blur", `${blur.toFixed(2)}px`);
     });
 }
 
@@ -265,7 +271,6 @@ function showError(message, canRetry = true) {
 function setBackdrop(path) {
     if (!path) {
         elements.backdrop.hidden = true;
-        elements.heroBackdrop.hidden = true;
         return;
     }
 
@@ -274,12 +279,6 @@ function setBackdrop(path) {
     elements.backdrop.hidden = false;
     elements.backdrop.onerror = () => {
         elements.backdrop.hidden = true;
-    };
-
-    elements.heroBackdrop.src = url;
-    elements.heroBackdrop.hidden = false;
-    elements.heroBackdrop.onerror = () => {
-        elements.heroBackdrop.hidden = true;
     };
 }
 
@@ -1001,7 +1000,7 @@ function renderDetails(details) {
     elements.error.hidden = true;
     elements.detail.hidden = false;
     updateOverviewToggle();
-    updateHeroScrollBlur();
+    updatePageScrollBlur();
     startHeroTrailerIfReady();
 }
 
@@ -1053,10 +1052,10 @@ elements.overviewToggle.addEventListener("click", () => {
     elements.overviewToggle.setAttribute("aria-expanded", String(expanded));
     elements.overviewToggle.textContent = t(expanded ? "Show less" : "Show more");
 });
-window.addEventListener("scroll", updateHeroScrollBlur, { passive: true });
 window.addEventListener("resize", scheduleOverviewToggleUpdate, { passive: true });
-window.addEventListener("resize", updateHeroScrollBlur);
 window.addEventListener("resize", resizeHeroTrailerFrame);
+window.addEventListener("scroll", updatePageScrollBlur, { passive: true });
+window.addEventListener("resize", updatePageScrollBlur);
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         cancelHeroTrailerDelay();

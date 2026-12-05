@@ -1,6 +1,7 @@
 .md-page {
   min-height: 100vh;
   background: var(--bg);
+  --md-detail-backdrop-fade: linear-gradient(90deg, var(--scrim-1) 0%, var(--scrim-2) 30%, var(--scrim-3) 68%, var(--scrim-4) 100%);
 }
 
 .md-page-content {
@@ -9,9 +10,23 @@
   overflow: clip;
 }
 
+.md-detail {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+.md-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .md-backdrop-blur,
 .md-backdrop-scrim {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -21,14 +36,16 @@
 .md-backdrop-blur {
   z-index: 0;
   object-fit: cover;
-  filter: blur(26px) brightness(.36);
-  transform: scale(1.08);
+  filter: brightness(.72);
+  transform: none;
   transition: opacity var(--motion-duration-long2) var(--motion-ease-standard);
 }
 
 .md-backdrop-scrim {
   z-index: 1;
-  background: linear-gradient(180deg, rgba(var(--bg-rgb), .22), rgba(var(--bg-rgb), .78) 58%, var(--bg));
+  background: var(--md-detail-backdrop-fade);
+  -webkit-backdrop-filter: blur(var(--md-page-scroll-blur, 0px));
+  backdrop-filter: blur(var(--md-page-scroll-blur, 0px));
 }
 
 .md-back {
@@ -153,6 +170,7 @@
   isolation: isolate;
   margin-left: -72px;
   padding: 0 24px 48px calc(72px + 24px);
+  background: transparent;
 }
 
 .md-hero-visual {
@@ -160,18 +178,6 @@
   inset: -20px;
   z-index: -1;
   pointer-events: none;
-  filter: blur(var(--md-hero-scroll-blur, 0px));
-}
-
-.md-hero-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
-  transition: opacity var(--motion-duration-long2) var(--motion-ease-standard);
 }
 
 .md-hero-trailer {
@@ -199,21 +205,9 @@
   opacity: 1;
 }
 
-.md-hero-visual.is-trailer-playing .md-hero-backdrop {
-  opacity: 0;
+.md-hero-visual.is-trailer-playing .md-hero-trailer {
+  filter: brightness(.82);
 }
-
-.md-hero-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background:
-    linear-gradient(90deg, var(--scrim-1) 0%, var(--scrim-2) 38%, var(--scrim-3) 78%, var(--scrim-4) 100%),
-    linear-gradient(0deg, var(--bg) 0%, rgba(var(--bg-rgb), .46) 16%, transparent 64%);
-  transition: opacity var(--motion-duration-long2) var(--motion-ease-standard);
-}
-
-.md-hero-visual.is-trailer-playing .md-hero-scrim { opacity: .48; }
 
 .md-hero-copy {
   width: min(760px, 68%);
@@ -311,7 +305,7 @@
   display: grid;
   gap: 28px;
   padding: 0 clamp(20px, 4vw, 58px) 72px 24px;
-  background: linear-gradient(180deg, rgba(var(--bg-rgb), .22), rgba(var(--bg-rgb), .56) 14%, rgba(var(--bg-rgb), .78) 72%, var(--bg));
+  background: transparent;
 }
 
 .md-section { min-width: 0; }
@@ -506,36 +500,9 @@
   .md-back { top: 16px; left: 16px; }
   .md-hero-sound { top: 16px; right: 16px; }
   .md-hero-visual { inset: 0; }
-  .md-hero-backdrop { object-position: center 30%; }
-  .md-hero-backdrop,
-  .md-hero-trailer {
-    -webkit-mask-image: linear-gradient(
-      180deg,
-      #000 0%,
-      #000 42%,
-      rgba(0, 0, 0, .72) 52%,
-      rgba(0, 0, 0, .24) 64%,
-      transparent 74%
-    );
-    mask-image: linear-gradient(
-      180deg,
-      #000 0%,
-      #000 42%,
-      rgba(0, 0, 0, .72) 52%,
-      rgba(0, 0, 0, .24) 64%,
-      transparent 74%
-    );
-  }
-  .md-hero-scrim {
+  .md-backdrop-scrim {
     background:
-      linear-gradient(
-        180deg,
-        rgba(var(--bg-rgb), .08) 0%,
-        transparent 38%,
-        rgba(var(--bg-rgb), .22) 48%,
-        rgba(var(--bg-rgb), .72) 62%,
-        var(--bg) 78%
-      );
+      linear-gradient(180deg, rgba(var(--bg-rgb), .34) 0%, rgba(var(--bg-rgb), .42) 38%, rgba(var(--bg-rgb), .85) 70%, var(--bg) 100%);
   }
   .md-hero-copy {
     display: grid;
@@ -613,7 +580,7 @@
     overflow: visible;
     -webkit-line-clamp: unset;
   }
-  .md-body { padding: 0 18px 96px; background: var(--bg); }
+  .md-body { padding: 0 18px 96px; }
   .md-production-section { display: none; }
   .md-section-heading { align-items: flex-start; }
   .md-meta { font-size: 13px; }
@@ -667,8 +634,6 @@
 
 @media (max-width: 480px) {
   .md-back { top: 16px; }
-  .md-backdrop-blur,
-  .md-backdrop-scrim { display: none; }
   .md-error { width: calc(100% - 32px); margin-top: 100px; }
   .md-overview {
     font-size: 14px;
@@ -689,7 +654,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .md-hero-visual { filter: none; }
   .md-page *,
   .md-page *::before,
   .md-page *::after {
