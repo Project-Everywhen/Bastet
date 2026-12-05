@@ -502,22 +502,23 @@
   .md-hero-trailer {
     inset: 0 0 auto;
     height: var(--md-mobile-trailer-height, 0px);
-  }
-  .md-hero-trailer::after {
-    position: absolute;
-    inset: auto 0 0;
-    z-index: 1;
-    height: clamp(64px, 10svh, 96px);
-    background: linear-gradient(
-      180deg,
-      transparent 0%,
-      rgba(var(--bg-rgb), .08) 45%,
-      rgba(var(--bg-rgb), .34) 78%,
-      rgba(var(--bg-rgb), .76) 96%,
-      var(--bg) 100%
+    --md-mobile-trailer-feather-height: clamp(100px, 16svh, 150px);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - var(--md-mobile-trailer-feather-height)),
+      transparent 100%
     );
-    content: "";
-    pointer-events: none;
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - var(--md-mobile-trailer-feather-height)),
+      transparent 100%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
   }
   .md-backdrop-scrim {
     background:
