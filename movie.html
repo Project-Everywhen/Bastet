@@ -17,9 +17,20 @@
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="movie-details.css">
   <link rel="stylesheet" href="filter-select.css">
+  <link rel="stylesheet" href="page-loader.css">
   <script type="module" src="movie-details.js"></script>
 </head>
 <body class="md-page">
+  <div id="md-page-loader" class="page-loader page-loader--content" data-page-loader role="status" aria-live="polite">
+    <svg class="page-loader-spinner" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <g transform="rotate(-90 20 20)">
+        <g class="page-loader-spinner-orbit">
+          <circle class="page-loader-spinner-arc" cx="20" cy="20" r="12.86" pathLength="100" stroke-width="4.29"></circle>
+        </g>
+      </g>
+    </svg>
+    <span id="md-page-loader-label" class="md-sr-only">Loading title details…</span>
+  </div>
   <aside class="sidebar">
     <a class="brand-mark" href="index.html#home" aria-label="Bastet home">
       <span class="brand-logo" aria-hidden="true"></span>
@@ -50,22 +61,10 @@
     </div>
   </aside>
 
-  <img id="md-backdrop-blur" class="md-backdrop-blur" alt="" aria-hidden="true" hidden>
-  <div class="md-backdrop-scrim" aria-hidden="true"></div>
-
-  <main class="page-content md-page-content">
+  <main class="page-content md-page-content" aria-busy="true">
     <a class="md-back" href="index.html#home" aria-label="Back to discover">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
     </a>
-
-    <div id="md-loading" class="md-loading" role="status" aria-live="polite">
-      <span class="md-skeleton md-skeleton-title"></span>
-      <span class="md-skeleton md-skeleton-meta"></span>
-      <span class="md-skeleton md-skeleton-copy"></span>
-      <span class="md-skeleton md-skeleton-copy"></span>
-      <span class="md-skeleton md-skeleton-action"></span>
-      <span class="md-sr-only">Loading title details…</span>
-    </div>
 
     <section id="md-error" class="md-error" role="alert" hidden>
       <span class="material-symbols-rounded" aria-hidden="true">error</span>
@@ -78,17 +77,17 @@
     </section>
 
     <article id="md-detail" class="md-detail" hidden>
+      <div class="md-detail-backdrop" aria-hidden="true">
+        <img id="md-backdrop-blur" class="md-backdrop-blur" alt="" fetchpriority="high" hidden>
+        <div id="md-hero-trailer" class="md-hero-trailer">
+          <div id="md-hero-trailer-player"></div>
+        </div>
+        <div class="md-backdrop-scrim"></div>
+      </div>
       <header class="md-hero">
         <button id="md-hero-sound" class="md-back md-hero-sound" type="button" aria-label="Unmute trailer" title="Unmute trailer" hidden>
           <span class="material-symbols-rounded" aria-hidden="true">volume_off</span>
         </button>
-        <div class="md-hero-visual" aria-hidden="true">
-          <img id="md-hero-backdrop" class="md-hero-backdrop" alt="" fetchpriority="high">
-          <div id="md-hero-trailer" class="md-hero-trailer">
-            <div id="md-hero-trailer-player"></div>
-          </div>
-          <div class="md-hero-scrim"></div>
-        </div>
         <div class="md-hero-copy">
           <h1 id="md-title" class="md-title">
             <img id="md-title-logo" class="md-title-logo" alt="" hidden>
@@ -112,7 +111,7 @@
           <div class="md-actions">
             <button class="md-button md-button-primary md-play" type="button" disabled aria-describedby="md-playback-note">
               <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
-              Unavailable
+              <span id="md-play-label">Unavailable</span>
             </button>
             <button id="md-watchlist" class="md-button md-button-quiet md-watchlist-button" type="button" aria-pressed="false">
               <span class="material-symbols-rounded" aria-hidden="true">favorite</span>

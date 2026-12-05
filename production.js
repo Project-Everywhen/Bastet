@@ -12,6 +12,7 @@ const validRequest = Number.isSafeInteger(companyId) && companyId > 0;
 
 const elements = {
     back: document.querySelector("#production-back"),
+    content: document.querySelector(".production-page-content"),
     loading: document.querySelector("#production-loading"),
     error: document.querySelector("#production-error"),
     errorMessage: document.querySelector("#production-error-message"),
@@ -183,6 +184,7 @@ function renderCompany(details, popular, topRated, recent) {
     elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
+    elements.content.removeAttribute("aria-busy");
 }
 
 function showError(message, canRetry = true) {
@@ -191,6 +193,7 @@ function showError(message, canRetry = true) {
     elements.error.hidden = false;
     elements.errorMessage.textContent = message;
     elements.retry.hidden = !canRetry;
+    elements.content.removeAttribute("aria-busy");
 }
 
 async function loadProduction() {
@@ -202,6 +205,7 @@ async function loadProduction() {
     elements.error.hidden = true;
     elements.detail.hidden = true;
     elements.loading.hidden = false;
+    elements.content.setAttribute("aria-busy", "true");
 
     const discoverParams = {
         language: TMDB_LANGUAGE,

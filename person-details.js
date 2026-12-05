@@ -10,6 +10,7 @@ const validRequest = Number.isSafeInteger(personId) && personId > 0;
 
 const elements = {
     back: document.querySelector("#person-back"),
+    content: document.querySelector(".person-page-content"),
     loading: document.querySelector("#person-loading"),
     error: document.querySelector("#person-error"),
     errorMessage: document.querySelector("#person-error-message"),
@@ -263,6 +264,7 @@ function renderProfile(personDetails, credits) {
     elements.loading.hidden = true;
     elements.error.hidden = true;
     elements.detail.hidden = false;
+    elements.content.removeAttribute("aria-busy");
 }
 
 function showError(message, canRetry = true) {
@@ -271,6 +273,7 @@ function showError(message, canRetry = true) {
     elements.error.hidden = false;
     elements.errorMessage.textContent = message;
     elements.retry.hidden = !canRetry;
+    elements.content.removeAttribute("aria-busy");
 }
 
 async function loadPerson() {
@@ -282,6 +285,7 @@ async function loadPerson() {
     elements.error.hidden = true;
     elements.detail.hidden = true;
     elements.loading.hidden = false;
+    elements.content.setAttribute("aria-busy", "true");
 
     try {
         const details = await tmdb(`/person/${personId}`, {

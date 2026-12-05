@@ -47,12 +47,13 @@ function titleHasReleased(title, today) {
     return dates.length === 0 || dates.some(date => date <= today);
 }
 
-export function isTitleReleased(title) {
-    if (getPreferences()?.showUnreleasedContent !== false) {
-        return true;
-    }
-
+export function hasTitleBeenReleased(title) {
     return titleHasReleased(title, new Date().toISOString().slice(0, 10));
+}
+
+export function isTitleReleased(title) {
+    return getPreferences()?.showUnreleasedContent !== false ||
+        hasTitleBeenReleased(title);
 }
 
 export function filterReleasedTitles(titles) {
