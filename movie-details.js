@@ -28,6 +28,7 @@ const validRequest = Number.isSafeInteger(mediaId) &&
 const MAX_PAGE_SCROLL_BLUR_PX = 18;
 const HERO_TRAILER_DELAY_MS = 3000;
 const HERO_TRAILER_START_TIMEOUT_MS = 8000;
+const HERO_TRAILER_READY_TIMEOUT_MS = 10000;
 const YOUTUBE_IFRAME_API_TIMEOUT_MS = 15000;
 const MOBILE_TRAILER_BREAKPOINT = "(max-width: 768px)";
 const MOBILE_TRAILER_PLAY_GAP_PX = 4;
@@ -99,6 +100,7 @@ let heroTrailerPlayer = null;
 let heroTrailerApiPromise = null;
 let heroTrailerDelayTimer = 0;
 let heroTrailerPlaybackTimeout = 0;
+let heroTrailerReadinessTimeout = 0;
 let heroTrailerStartRequestId = 0;
 let heroTrailerDelayElapsed = false;
 let heroTrailerStartPending = false;
@@ -585,7 +587,6 @@ function resizeHeroTrailerFrame() {
 
     const frame = heroTrailerPlayer.getIframe();
     const isMobile = window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches;
-    let bounds;
 
     if (isMobile) {
         const heroBounds = elements.hero.getBoundingClientRect();
@@ -598,11 +599,10 @@ function resizeHeroTrailerFrame() {
             "--md-mobile-trailer-height",
             `${trailerHeight}px`
         );
-        bounds = elements.heroTrailer.getBoundingClientRect();
     } else {
         elements.heroTrailer.style.removeProperty("--md-mobile-trailer-height");
-        bounds = elements.heroVisual.getBoundingClientRect();
     }
+    const bounds = elements.heroTrailer.getBoundingClientRect();
 
     if (!frame || !bounds.width || !bounds.height) {
         return;
@@ -615,6 +615,34 @@ function resizeHeroTrailerFrame() {
     const height = width * (9 / 16);
     frame.style.width = `${Math.ceil(width)}px`;
     frame.style.height = `${Math.ceil(height)}px`;
+}
+
+function setHeroTrailerVisualState(isPlaying) {
+    heroTrailerIsPlaying = isPlaying;
+    elements.heroTrailerSound.hidden = !isPlaying;
+    elements.heroVisual.classList.toggle("is-trailer-playing", isPlaying);
+    elements.hero.classList.toggle("is-trailer-playing", isPlaying);
+}
+
+function clearHeroTrailerReadinessTimeout() {
+    window.clearTimeout(heroTrailerReadinessTimeout);
+    heroTrailerReadinessTimeout = 0;
+}
+
+function destroyHeroTrailerPlayer() {
+    const player = heroTrailerPlayer;
+    heroTrailerPlayer = null;
+    heroTrailerPlayerReady = false;
+
+    if (!player) {
+        return;
+    }
+
+    try {
+        player.destroy();
+    } catch (error) {
+        console.error("Could not destroy the hero trailer player:", error);
+    }
 }
 
 function updateHeroTrailerSoundButton() {
@@ -699,13 +727,14 @@ function pauseHeroTrailer() {
     heroTrailerPlaybackRequested = false;
 
     if (heroTrailerPlayerReady && heroTrailerPlayer) {
-        heroTrailerPlayer.pauseVideo();
+        try {
+            heroTrailerPlayer.pauseVideo();
+        } catch (error) {
+            console.error("Could not pause the hero trailer:", error);
+        }
     }
 
-    heroTrailerIsPlaying = false;
-    elements.heroTrailerSound.hidden = true;
-    elements.heroVisual.classList.remove("is-trailer-playing");
-    elements.hero.classList.remove("is-trailer-playing");
+    setHeroTrailerVisualState(false);
 }
 
 function failHeroTrailer(error) {
@@ -714,11 +743,9 @@ function failHeroTrailer(error) {
     }
 
     heroTrailerFailed = true;
+    clearHeroTrailerReadinessTimeout();
     pauseHeroTrailer();
-
-    if (heroTrailerPlayerReady && heroTrailerPlayer) {
-        heroTrailerPlayer.stopVideo();
-    }
+    destroyHeroTrailerPlayer();
 
     console.warn("Could not autoplay the hero trailer:", error);
 }
@@ -756,6 +783,7 @@ async function startHeroTrailerIfReady() {
         !heroTrailerDelayElapsed ||
         !heroTrailerVideo ||
         heroTrailerAttempted ||
+        heroTrailerPlayer ||
         heroTrailerStartPending ||
         !isHeroTrailerPlaybackAllowed()
     ) {
@@ -805,11 +833,13 @@ async function startHeroTrailerIfReady() {
                 onReady: event => {
                     if (
                         requestId !== heroTrailerStartRequestId ||
-                        heroTrailerPageLeaving
+                        heroTrailerFailed ||
+                        !heroTrailerPlayer
                     ) {
                         return;
                     }
 
+                    clearHeroTrailerReadinessTimeout();
                     const playerFrame = event.target.getIframe();
                     playerFrame.title = "Background trailer";
                     playerFrame.tabIndex = -1;
@@ -820,7 +850,9 @@ async function startHeroTrailerIfReady() {
                     if (typeof event.target.unloadModule === "function") {
                         event.target.unloadModule("captions");
                     }
-                    playHeroTrailer();
+                    if (!heroTrailerPageLeaving) {
+                        playHeroTrailer();
+                    }
                 },
                 onStateChange: event => {
                     if (
@@ -838,14 +870,21 @@ async function startHeroTrailerIfReady() {
 
                         window.clearTimeout(heroTrailerPlaybackTimeout);
                         heroTrailerPlaybackTimeout = 0;
-                        heroTrailerIsPlaying = true;
                         heroTrailerPlaybackRequested = true;
                         updateHeroTrailerSoundButton();
-                        elements.heroTrailerSound.hidden = false;
-                        elements.heroVisual.classList.add("is-trailer-playing");
-                        elements.hero.classList.add("is-trailer-playing");
+                        setHeroTrailerVisualState(true);
+                    } else if (event.data === youtube.PlayerState.BUFFERING) {
+                        setHeroTrailerVisualState(false);
+                    } else if (event.data === youtube.PlayerState.PAUSED) {
+                        setHeroTrailerVisualState(false);
+                        if (!heroTrailerPlaybackTimeout) {
+                            heroTrailerPlaybackRequested = false;
+                        }
                     } else if (event.data === youtube.PlayerState.ENDED) {
-                        pauseHeroTrailer();
+                        window.clearTimeout(heroTrailerPlaybackTimeout);
+                        heroTrailerPlaybackTimeout = 0;
+                        heroTrailerPlaybackRequested = false;
+                        setHeroTrailerVisualState(false);
                     }
                 },
                 onAutoplayBlocked: () => {
@@ -856,6 +895,10 @@ async function startHeroTrailerIfReady() {
                 }
             }
         });
+        heroTrailerReadinessTimeout = window.setTimeout(
+            () => failHeroTrailer(new Error("YouTube player did not become ready.")),
+            HERO_TRAILER_READY_TIMEOUT_MS
+        );
     } catch (error) {
         heroTrailerAttempted = true;
         failHeroTrailer(error);
@@ -1171,10 +1214,16 @@ reducedMotionPreference.addEventListener("change", event => {
     startHeroTrailerIfReady();
     playHeroTrailer();
 });
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
     heroTrailerPageLeaving = true;
     cancelHeroTrailerDelay();
     pauseHeroTrailer();
+    if (!event.persisted) {
+        heroTrailerStartRequestId += 1;
+        heroTrailerStartPending = false;
+        clearHeroTrailerReadinessTimeout();
+        destroyHeroTrailerPlayer();
+    }
 });
 window.addEventListener("pageshow", () => {
     heroTrailerPageLeaving = false;
