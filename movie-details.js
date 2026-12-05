@@ -9,6 +9,7 @@ import {
 import { getLanguage, t } from "./localization.js";
 import {
     filterReleasedTitles,
+    hasTitleBeenReleased,
     imageUrl,
     isTitleReleased,
     tmdb
@@ -48,6 +49,7 @@ const elements = {
     heroCopy: document.querySelector(".md-hero-copy"),
     heroTrailerPlayerTarget: document.querySelector("#md-hero-trailer-player"),
     playButton: document.querySelector(".md-play"),
+    playButtonLabel: document.querySelector("#md-play-label"),
     heroTrailerSound: document.querySelector("#md-hero-sound"),
     heroTrailerSoundIcon: document.querySelector("#md-hero-sound .material-symbols-rounded"),
     title: document.querySelector("#md-title"),
@@ -104,6 +106,8 @@ let heroTrailerAttempted = false;
 let heroTrailerPlayerReady = false;
 let heroTrailerFailed = false;
 let heroTrailerIsPlaying = false;
+let heroTrailerPlaybackRequested = false;
+let heroTrailerUserPaused = false;
 let heroTrailerMuted = true;
 let heroTrailerAutoplaySuppressed = false;
 let heroTrailerPageLeaving = false;
@@ -569,6 +573,7 @@ function isHeroTrailerPlaybackAllowed() {
     return !document.hidden &&
         !reducedMotionPreference.matches &&
         !heroTrailerAutoplaySuppressed &&
+        !heroTrailerUserPaused &&
         !heroTrailerPageLeaving &&
         !heroTrailerFailed;
 }
@@ -639,9 +644,59 @@ function toggleHeroTrailerSound() {
     }
 }
 
+function toggleHeroTrailerPlayback() {
+    if (
+        !window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches ||
+        !heroTrailerVideo
+    ) {
+        return;
+    }
+
+    const playbackStarting = heroTrailerStartPending && !heroTrailerUserPaused;
+    if (heroTrailerIsPlaying || heroTrailerPlaybackRequested || playbackStarting) {
+        heroTrailerUserPaused = true;
+        pauseHeroTrailer();
+        return;
+    }
+
+    heroTrailerUserPaused = false;
+    heroTrailerAutoplaySuppressed = false;
+
+    if (heroTrailerPlayerReady && heroTrailerPlayer) {
+        heroTrailerFailed = false;
+        playHeroTrailer();
+        return;
+    }
+
+    if (heroTrailerAttempted || heroTrailerFailed) {
+        return;
+    }
+
+    cancelHeroTrailerDelay();
+    heroTrailerDelayElapsed = true;
+    startHeroTrailerIfReady();
+}
+
+function handleHeroTrailerClick(event) {
+    if (!window.matchMedia(MOBILE_TRAILER_BREAKPOINT).matches) {
+        return;
+    }
+
+    const target = event.target;
+    if (
+        !(target instanceof Element) ||
+        target.closest("button, a, input, select, textarea, [role='button']")
+    ) {
+        return;
+    }
+
+    toggleHeroTrailerPlayback();
+}
+
 function pauseHeroTrailer() {
     window.clearTimeout(heroTrailerPlaybackTimeout);
     heroTrailerPlaybackTimeout = 0;
+    heroTrailerPlaybackRequested = false;
 
     if (heroTrailerPlayerReady && heroTrailerPlayer) {
         heroTrailerPlayer.pauseVideo();
@@ -673,11 +728,13 @@ function playHeroTrailer() {
         !heroTrailerPlayer ||
         !heroTrailerPlayerReady ||
         !isHeroTrailerPlaybackAllowed() ||
-        heroTrailerIsPlaying
+        heroTrailerIsPlaying ||
+        heroTrailerPlaybackRequested
     ) {
         return;
     }
 
+    heroTrailerPlaybackRequested = true;
     resizeHeroTrailerFrame();
     heroTrailerPlaybackTimeout = window.setTimeout(
         () => failHeroTrailer(new Error("YouTube autoplay was blocked.")),
@@ -782,6 +839,7 @@ async function startHeroTrailerIfReady() {
                         window.clearTimeout(heroTrailerPlaybackTimeout);
                         heroTrailerPlaybackTimeout = 0;
                         heroTrailerIsPlaying = true;
+                        heroTrailerPlaybackRequested = true;
                         updateHeroTrailerSoundButton();
                         elements.heroTrailerSound.hidden = false;
                         elements.heroVisual.classList.add("is-trailer-playing");
@@ -964,6 +1022,9 @@ function renderDetails(details) {
     movie = details;
     const title = mediaTitle(details);
     const releaseDate = details.release_date || details.first_air_date || "";
+    elements.playButtonLabel.textContent = t(
+        hasTitleBeenReleased(details) ? "Unavailable" : "Coming Soon"
+    );
     const certification = certificationFor(details);
     const runtime = mediaType === "movie"
         ? formatRuntime(details.runtime)
@@ -1075,6 +1136,7 @@ elements.back.addEventListener("click", event => {
 elements.retry.addEventListener("click", loadDetails);
 elements.videoFilter.addEventListener("change", renderVideos);
 elements.heroTrailerSound.addEventListener("click", toggleHeroTrailerSound);
+elements.hero.addEventListener("click", handleHeroTrailerClick);
 elements.overviewToggle.addEventListener("click", () => {
     const expanded = elements.overview.classList.toggle("is-expanded");
     elements.overviewToggle.setAttribute("aria-expanded", String(expanded));
