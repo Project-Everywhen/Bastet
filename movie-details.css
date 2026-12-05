@@ -497,7 +497,7 @@
     padding: 16px 18px 22px;
   }
   .md-back { top: 16px; left: 16px; }
-  .md-hero-sound { top: 16px; right: 16px; }
+  .md-hero-sound { top: 16px; right: 16px; left: auto; }
   .md-hero-visual { inset: 0; }
   .md-hero-trailer {
     inset: 0 0 auto;
