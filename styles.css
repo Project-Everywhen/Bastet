@@ -1260,7 +1260,8 @@ h1 {
     .hero-logo {
         width: min(220px, 100%);
         max-height: clamp(48px, 11svh, 80px);
-        margin-bottom: 20px;
+        margin: 0 auto 20px;
+        object-position: center;
     }
 
     .hero-carousel {
