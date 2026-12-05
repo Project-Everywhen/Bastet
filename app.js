@@ -1,9 +1,4 @@
-import {
-    TMDB_LANGUAGE,
-    WATCH_REGION,
-    FEATURED_MOVIES,
-    CONTINUE_WATCHING
-} from "./config.js";
+import * as appConfig from "./config.js";
 import {
     addToWatchlist,
     clearHistory,
@@ -28,6 +23,30 @@ import {
 } from "./sidebar-navigation.js";
 import { enableMouseDragScroll } from "./horizontal-drag.js";
 import { getTypoRecoveryQuery, rankSearchResults } from "./search-utils.js";
+
+const {
+    TMDB_LANGUAGE,
+    WATCH_REGION,
+    FEATURED_MOVIES,
+    CONTINUE_WATCHING
+} = appConfig;
+const RANDOMIZE_FEATURED_MOVIES = appConfig.RANDOMIZE_FEATURED_MOVIES === true;
+
+function shuffleFeaturedMovies(movies) {
+    const shuffled = [...movies];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[randomIndex]] = [
+            shuffled[randomIndex],
+            shuffled[index]
+        ];
+    }
+    return shuffled;
+}
+
+const heroFeaturedMovies = RANDOMIZE_FEATURED_MOVIES
+    ? shuffleFeaturedMovies(FEATURED_MOVIES)
+    : FEATURED_MOVIES;
 
 const appPageLoader = document.querySelector("#app-page-loader");
 const appPageLoaderLabel = document.querySelector("#app-page-loader-label");
@@ -252,7 +271,7 @@ async function getFeaturedDetails(index) {
         return featuredCache.get(index);
     }
 
-    const featuredConfig = FEATURED_MOVIES[index];
+    const featuredConfig = heroFeaturedMovies[index];
     const mediaType = featuredConfig.mediaType || "movie";
 
     const movie = await tmdb(`/${mediaType}/${featuredConfig.id}`, {
@@ -271,7 +290,7 @@ async function getFeaturedDetails(index) {
 // already in the browser cache from when it was active, and any
 // never-warmed slide fetches its original at render time (on swipe).
 function warmFeaturedNeighbors(activeIndex) {
-    const total = FEATURED_MOVIES.length;
+    const total = heroFeaturedMovies.length;
 
     [activeIndex + 1].forEach(offset => {
         const index = (offset + total) % total;
@@ -294,7 +313,7 @@ function warmFeaturedNeighbors(activeIndex) {
 
 // Find the configured featured movie, then request its full details and images.
 async function loadFeaturedMovie(index, waitForHeroAssets = false) {
-    const featuredConfig = FEATURED_MOVIES[index];
+    const featuredConfig = heroFeaturedMovies[index];
     const movie = await getFeaturedDetails(index);
 
     currentFeaturedRef = {
@@ -1705,7 +1724,7 @@ function updateCarouselDots(activeIndex) {
 
     // Dots are built once so the width transition can animate.
     // Rebuild only if the dot count drifted from the config.
-    if (dots.length !== FEATURED_MOVIES.length) {
+    if (dots.length !== heroFeaturedMovies.length) {
         createCarouselDots(activeIndex);
         return;
     }
@@ -1757,13 +1776,13 @@ function createCarouselDots(activeIndex = currentFeaturedIndex) {
 
     dotsContainer.replaceChildren();
 
-    if (FEATURED_MOVIES.length === 0) {
+    if (heroFeaturedMovies.length === 0) {
         return;
     }
 
     const fragment = document.createDocumentFragment();
 
-    FEATURED_MOVIES.forEach((featuredMovie, index) => {
+    heroFeaturedMovies.forEach((featuredMovie, index) => {
         const title = featuredMovie.title ||
             featuredMovie.name ||
             featuredMovie.query ||
@@ -1871,12 +1890,12 @@ function createOutgoingHeroCopy(heroElement) {
 }
 
 async function showFeaturedMovie(index, waitForHeroAssets = false) {
-    if (isFeaturedLoading || FEATURED_MOVIES.length === 0) {
+    if (isFeaturedLoading || heroFeaturedMovies.length === 0) {
         return false;
     }
 
     let nextIndex =
-        (index + FEATURED_MOVIES.length) % FEATURED_MOVIES.length;
+        (index + heroFeaturedMovies.length) % heroFeaturedMovies.length;
     if (
         nextIndex === currentFeaturedIndex &&
         currentFeaturedRef &&
@@ -1920,10 +1939,10 @@ async function showFeaturedMovie(index, waitForHeroAssets = false) {
     try {
         let movie = null;
 
-        for (let offset = 0; offset < FEATURED_MOVIES.length; offset += 1) {
+        for (let offset = 0; offset < heroFeaturedMovies.length; offset += 1) {
             const candidateIndex =
-                (nextIndex + offset * direction + FEATURED_MOVIES.length) %
-                FEATURED_MOVIES.length;
+                (nextIndex + offset * direction + heroFeaturedMovies.length) %
+                heroFeaturedMovies.length;
             const candidate = await getFeaturedDetails(candidateIndex);
 
             if (isTitleReleased(candidate)) {
@@ -3546,6 +3565,6 @@ mobileMedia.addEventListener("change", () => {
     const movie = featuredCache.get(currentFeaturedIndex);
 
     if (movie) {
-        renderFeaturedMovie(movie, FEATURED_MOVIES[currentFeaturedIndex]);
+        renderFeaturedMovie(movie, heroFeaturedMovies[currentFeaturedIndex]);
     }
 });

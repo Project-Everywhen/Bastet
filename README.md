@@ -22,9 +22,11 @@ The Library reads the watchlist and viewing history through `storage.js`. Titles
 
 ## Choosing the featured movies
 
-Edit `FEATURED_MOVIES` in `config.js`. Each entry is a direct TMDB ID plus its media type. `query`/`year` are human-readable labels/fallbacks only — no search is performed:
+Edit `FEATURED_MOVIES` in `config.js`. Each entry is a direct TMDB ID plus its media type. `query`/`year` are human-readable labels/fallbacks only — no search is performed. Set `RANDOMIZE_FEATURED_MOVIES` to `true` to shuffle the configured hero carousel order once on each page load; every configured banner still appears in that randomized sequence. The default `false` preserves the listed order. Existing local `config.js` files can omit this optional setting and keep their current order:
 
 ```js
+export const RANDOMIZE_FEATURED_MOVIES = false;
+
 export const FEATURED_MOVIES = [
   { id: 213375, mediaType: "tv", query: "VisionQuest", year: 2026 },
   { id: 1339713, mediaType: "movie", query: "Obsession", year: 2025 }

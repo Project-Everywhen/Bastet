@@ -8,6 +8,9 @@ export const TMDB_LANGUAGE = "en-US";
 // ISO 3166-1 region for streaming availability (New on Streaming shelf).
 export const WATCH_REGION = "IN";
 
+// Shuffle the configured hero carousel order once per page load.
+export const RANDOMIZE_FEATURED_MOVIES = false;
+
 export const FEATURED_MOVIES = [
     { id: 213375, mediaType: "tv", query: "VisionQuest", year: 2026 },
     { id: 1339713, mediaType: "movie", query: "Obsession", year: 2025 },
